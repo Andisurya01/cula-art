@@ -2,19 +2,19 @@
 
 Satu web app, satu domain, dua sisi:
 
-- **Galeri** (publik, `/`): etalase karya gambar dan patung clay ala katalog marketplace. Nanti menjadi toko.
+- **Galeri** (publik, `/`): etalase karya gambar dan patung clay ala katalog marketplace, sekaligus toko karya orisinal (Fase 8).
 - **Studio** (privat, `/studio`, wajib login): content planner untuk konten TikTok/Instagram (target 2-3 post per minggu, keputusan berbasis data) plus pengelolaan karya yang tampil di Galeri.
 
-Spesifikasi lengkap ada di `docs/PRD.md`. Baca PRD sebelum mengerjakan fitur baru; jika implementasi menyimpang dari PRD, tanyakan dulu atau perbarui PRD di commit yang sama. Fase 1 ada di `docs/FASE-1.md`, Fase 2 di `docs/FASE-2.md`, Fase 3 di `docs/FASE-3.md`, Fase 4 di `docs/FASE-4.md`, Fase 5 di `docs/FASE-5.md`, Fase 6 di `docs/FASE-6.md`, Fase 7 di `docs/FASE-7.md`.
+Spesifikasi lengkap ada di `docs/PRD.md`. Baca PRD sebelum mengerjakan fitur baru; jika implementasi menyimpang dari PRD, tanyakan dulu atau perbarui PRD di commit yang sama. Fase 1 ada di `docs/FASE-1.md`, Fase 2 di `docs/FASE-2.md`, Fase 3 di `docs/FASE-3.md`, Fase 4 di `docs/FASE-4.md`, Fase 5 di `docs/FASE-5.md`, Fase 6 di `docs/FASE-6.md`, Fase 7 di `docs/FASE-7.md`, Fase 8 di `docs/FASE-8.md`.
 
-> Status kode (28 Nov 2026): Fase 7 selesai (animasi dan interaksi dari token: tingkat Mati/Halus/Penuh per sisi di menu Tampilan, muncul saat di-scroll, judul per baris, hitung naik, skeleton `loading.tsx`, transisi antarhalaman dan ganti mode lewat View Transitions, selalu menghormati "kurangi gerakan"). Fase 1-6 selesai; deploy ke VPS menunggu domain + VPS (`docs/DEPLOY.md`). Keputusan implementasi di akhir setiap `docs/FASE-*.md`.
+> Status kode (3 Des 2026): Fase 8 selesai di mode uji (toko: keranjang, checkout tamu, Midtrans Snap redirect + notifikasi, ongkir per zona, email SMTP, menu Pesanan, halaman hukum draf). Go-live toko menunggu deploy, akun Midtrans production, dan peninjauan halaman hukum. Fase 1-7 selesai; deploy ke VPS menunggu domain + VPS (`docs/DEPLOY.md`). Keputusan implementasi di akhir setiap `docs/FASE-*.md`.
 
 ## Lingkungan
 
 - Dikembangkan dan dijalankan lokal di Windows (PowerShell). Semua npm script harus lintas platform: tanpa `rm -rf`, tanpa `FOO=1 cmd`, tanpa path absolut. Pakai paket seperti `rimraf` atau `cross-env` jika perlu.
 - Path folder proyek mengandung spasi (`repo eksperimen\content planner`): selalu beri tanda kutip pada path di perintah shell.
 - Package manager: npm. Node 20 atau lebih baru.
-- Database: PostgreSQL 18 lokal, role `galeri`, database `galeri_dev` (aplikasi) dan `galeri_test` (test integrasi). `.env` berisi password dan **tidak di-commit**; contoh nilai di `.env.example` (`DATABASE_URL`, `DATABASE_URL_TEST`, `UPLOAD_DIR`, `SITE_URL`, `ANTHROPIC_API_KEY`, `AI_MOCK`). Kunci API ditulis pengguna sendiri; jangan pernah menampilkan isi `.env`. `AI_MOCK=1` = mode uji AI tanpa API (untuk uji browser/pengembangan), tidak pernah di produksi.
+- Database: PostgreSQL 18 lokal, role `galeri`, database `galeri_dev` (aplikasi) dan `galeri_test` (test integrasi). `.env` berisi password dan **tidak di-commit**; contoh nilai di `.env.example` (`DATABASE_URL`, `DATABASE_URL_TEST`, `UPLOAD_DIR`, `SITE_URL`, `ANTHROPIC_API_KEY`, `AI_MOCK`). Kunci API ditulis pengguna sendiri; jangan pernah menampilkan isi `.env`. `AI_MOCK=1` = mode uji AI tanpa API (untuk uji browser/pengembangan), tidak pernah di produksi. Toko: `MIDTRANS_SERVER_KEY`, `MIDTRANS_IS_PRODUCTION`, `SMTP_*`, `MAIL_FROM`, `OWNER_EMAIL`; `PAYMENT_MOCK=1` (halaman bayar tiruan) dan `MAIL_MOCK=1` (email ke `MAIL_OUTBOX_DIR`) hanya lokal. Jangan pernah memakai kunci Midtrans production atau uang sungguhan saat menguji, dan jangan mengirim email ke alamat orang lain.
 - PostgreSQL di laptop ini bukan service Windows: cluster `C:Usersandispgdata-kce` (dipakai bersama proyek lain). Jika mati, jalankan dari PowerShell `Start-Process pg_ctl.exe -ArgumentList start,-D,C:/Users/andis/pgdata-kce,-l,C:/Users/andis/pgdata-kce/server.log -WindowStyle Hidden` (jangan dari Bash), lalu tunggu `pg_isready`.
 - File unggahan di `UPLOAD_DIR` (default `./uploads`, di-gitignore). Path relatif mengikuti **cwd proses**, bukan folder proyek: preview pane (`next start <folder>` dari folder home) butuh path absolut di `.env` lokal. Test memakai `.test-uploads/<pid>`.
 - Preview pane: konfigurasi `content-planner` di `C:Usersandis.claudelaunch.json` menjalankan `next start -p 3100`, jadi `npm run build` dulu; hentikan preview sebelum `prisma generate`/`migrate` (Windows mengunci DLL engine). Pane sering tidak menggambar: kendalikan lewat `javascript_tool`/`form_input`.
@@ -43,6 +43,10 @@ src/app/sitemap.ts, robots.ts
 src/features/<domain>/           # components/, actions.ts, schema.ts, queries.ts
 src/features/auth/               # dal.ts (requireAdmin), session, totp, password, login-actions.ts
 src/features/gallery/            # queries.ts (satu-satunya pintu data Galeri), dto.ts, copy.ts (teks Galeri), format.ts, catalog.ts, revalidate.ts
+src/features/shop/               # toko (Fase 8): domain murni, orders.ts (createOrder), transitions.ts, payments.ts, midtrans.ts, config.ts,
+                                 # email/, checkout-actions.ts (aksi publik), components/ (keranjang, checkout, status pesanan)
+src/features/orders/             # Studio Pesanan (filters.ts = nilai ?status=); src/features/legal/ isi halaman hukum (content/*.ts) + pratinjau
+src/app/api/pembayaran/          # notifikasi Midtrans (midtrans/) dan tombol halaman bayar tiruan (uji/)
 src/features/ai/                 # Asisten AI: client.ts (satu-satunya pembaca ANTHROPIC_API_KEY + mode uji), prompts/ (berversi, murni),
                                  # context.ts (data per fitur, allowlist), run.ts, limits.ts, guide*.ts, components/ (panel Bantu AI), evals/
 src/app/studio/ai/route.ts       # POST Asisten AI → NDJSON (partial/done/error)
@@ -87,7 +91,7 @@ prisma/schema.prisma, prisma/seed.ts, scripts/admin-*.ts
 - Mobile-first: setiap halaman harus nyaman di lebar 375 px. Tombol + Ide tersedia di semua halaman Studio.
 - Path internal selalu dari `src/lib/routes.ts` (`routes.studio.*`, `routes.gallery.*`, `routePatterns.*` untuk `revalidatePath(pattern, "page")`), bukan string tersebar.
 - Hindari `any`. Komponen dibuat kecil dan per fitur.
-- Jangan menambah integrasi pihak ketiga atau API eksternal sebelum fase Toko, kecuali Claude API untuk Asisten AI (Fase 3). Tautan biasa ke TikTok/Instagram/WhatsApp boleh.
+- Integrasi pihak ketiga hanya Claude API (Asisten AI, Fase 3), Midtrans (REST, tanpa SDK), dan server SMTP milik pemilik (Fase 8). Yang lain butuh persetujuan pengguna. Tautan biasa ke TikTok/Instagram/WhatsApp boleh.
 
 ## Perintah
 
@@ -146,7 +150,7 @@ Catatan versi (Oktober 2026):
 - **Fase 5 (saran + AI analisis):** selesai, lihat `docs/FASE-5.md`. Mesin aturan `lib/analytics/rules.ts` + kartu saran Beranda (Sembunyikan 7 hari), Eksperimen A/B, Review Mingguan (+ draf ringkasan AI), "Kenapa?" di detail post, PWA Studio + ide offline, ekspor CSV/JSON.
 - **Fase 6 (tampilan):** selesai, lihat `docs/FASE-6.md`. Token tema (`ThemeSetting`), mode gelap/terang di Galeri dan Studio, menu Tampilan (kustomisasi warna/font/teks h1-h6/radius/animasi, pratinjau, reset ke tampilan awal), redesain Galeri (referensi Euronium) dan Studio (referensi AKA).
 - **Fase 7 (animasi dan interaksi):** selesai, lihat `docs/FASE-7.md`. Token animasi v2 (jeda, jarak, tingkat Mati/Halus/Penuh per sisi), primitif `src/components/motion/`, animasi Galeri dan Studio, `loading.tsx` dengan skeleton, transisi antarhalaman dan ganti mode (View Transitions), selalu menghormati `prefers-reduced-motion`.
-- **Fase 8 (toko):** keranjang, checkout, pembayaran, ongkir, pesanan.
+- **Fase 8 (toko):** selesai di mode uji, lihat `docs/FASE-8.md`. Keranjang, checkout tamu, Midtrans (Snap redirect + notifikasi), ongkir per zona, karya orisinal saja, email SMTP, menu Pesanan, Pengaturan → Toko, halaman hukum (draf `[ISI: …]`).
 
 Mulai 25 Nov 2026 fokus proyek adalah penyempurnaan tampilan. Aturan tampilan (berlaku mulai Fase 6):
 
@@ -186,6 +190,19 @@ Aturan Galeri dan keamanan (berlaku mulai Fase 2):
 - Query Galeri hanya di `src/features/gallery/` dan hanya memilih field publik; jangan pernah mengirim karya Draft, harga dengan `showPrice = false`, atau data Studio ke halaman publik.
 - Setiap halaman, Server Action, dan Route Handler Studio memanggil `await requireAdmin()`. `proxy.ts` hanya cek cepat.
 - Foto unggahan selalu diproses ulang dengan sharp (tanpa metadata EXIF/GPS) dan disimpan dengan nama acak.
+
+Aturan toko dan pembayaran (berlaku mulai Fase 8, keputusan S1-S15 di `docs/FASE-8.md`):
+
+- Harga, ongkir, dan total selalu dihitung ulang di server dari database (`createOrder` di `src/features/shop/orders.ts`); angka dari client tidak pernah dipakai. Rupiah bulat (`Int`). Item pesanan menyimpan snapshot judul, slug, harga, dan salinan foto.
+- Ketersediaan karya berpesanan hanya berubah lewat `src/features/shop/`: reservasi `updateMany` bersyarat Tersedia + harga yang dibaca, transisi pesanan `updateMany` bersyarat status lama (`transitions.ts`), jadi notifikasi ganda atau dua klik hanya menghasilkan satu perubahan, satu entri linimasa, dan satu email. Studio Karya mengirim `availabilityBefore` (compare-and-set) dan ditolak selama ada pesanan aktif; karya di pesanan aktif tidak bisa dihapus.
+- Midtrans hanya lewat `src/features/shop/midtrans.ts` (REST `fetch`, tanpa SDK) dengan konfigurasi dari `config.ts` (satu-satunya pembaca `MIDTRANS_SERVER_KEY`/`PAYMENT_MOCK`; kunci harus cocok dengan mode). Server Key tidak pernah ke client, log, atau UI (status konfigurasi lewat `paymentConfigStatus()`). Notifikasi `POST /api/pembayaran/midtrans`: signature SHA512 + konfirmasi Status API; query string redirect "finish" tidak dipercaya. Payload disimpan dengan daftar field yang diizinkan.
+- Test tidak pernah memakai kunci atau SMTP dari `.env` (`vitest.config.mts` mengosongkannya, `MAIL_MOCK=1`); jalur sandbox diuji dengan `fetch` tiruan dan kunci palsu `SB-Mid-server-…`.
+- Tanpa cron: `expireOverdueOrders()` dipanggil saat keranjang, checkout, Studio Pesanan, dan Beranda dibaca; di mode Midtrans tiap pesanan dicek ke Status API maks. sekali per menit (timeout 5 detik, satu sapuan maks. 5 detik) dan hanya dikedaluwarsakan setelah cek milik request itu sendiri (bukan saat `throttled`), tidak untuk kartu yang ditahan FDS (`capture` + challenge). Halaman status pesanan memanggil `syncOrderPayment` (dibatasi 10 detik). Revalidate dari dalam render lewat `revalidateShop()` (cadangan `after()`). Email lewat `sendOrderEmail` setelah respons; gagal kirim tidak membatalkan pesanan, dicatat di linimasa.
+- Data pembeli hanya di Studio Pesanan. Halaman status `/pesanan/[token]` (token 128-bit, `noindex`) hanya menampilkan nama, kota, dan provinsi penerima. Jangan menulis data pembeli atau isi notifikasi ke log.
+- Server Action publik toko hanya di `src/features/shop/checkout-actions.ts` (`loadCart`, `placeOrder`, `refreshOrderStatus`; dicatat di `require-admin.static.test.ts`), dengan Zod, batas laju checkout per IP (`CheckoutAttempt`, hanya hash; 10 per 15 menit, 30 per hari), dan maks. 2 pesanan menunggu bayar per email. Email "pesanan dibuat" tidak memuat teks bebas dari form (bisa dikirim ke alamat sembarang). `PAYMENT_MOCK` hanya aktif bila `SITE_URL` lokal (`isLocalSiteUrl`). Keranjang = slug di localStorage (`galeri-keranjang-v1`, maks. 10), selalu dibaca ulang dari server.
+- Status dan label pesanan hanya dari `src/features/shop/status.ts` (`ORDER_STATUS_LABELS`, `ORDER_STATUS_TONE`, `canTransition`).
+- Halaman hukum (keputusan 3 Des 2026): selama masih ada penanda `[ISI: …]` (termasuk salah tulis, `pendingPlaceholderCount`), halaman publik tampil "sedang disiapkan" + `noindex`, tidak masuk sitemap, dan `updateShopSettings` menolak menyalakan toko (`legalPagesReady()`). Draf lengkap hanya di `/studio/hukum/[halaman]`. Isi diedit di `src/features/legal/content/*.ts`; kontak dan kota dari Profil publik, jadi selama toko aktif `updatePublicProfile` menolak profil yang membuat halaman hukum kembali berpenanda (`pendingLegalPlaceholders`).
+- Pengaturan membaca tab awal dari `?tab=` (`parseSettingsTab`; `routes.studio.settings` + `?tab=toko`). `getSettings()` juga mengembalikan `shop` (`enabled`, `paymentWindowMin`).
 
 Kerjakan satu fase per sesi. Satu fitur dianggap selesai hanya jika `npm run lint`, `npm run typecheck`, `npm run test`, dan `npm run build` lolos.
 

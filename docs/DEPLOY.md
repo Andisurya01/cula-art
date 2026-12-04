@@ -108,6 +108,14 @@ DATABASE_URL="postgresql://galeri:TEMPEL_PASSWORD_DI_SINI@localhost:5432/galeri_
 UPLOAD_DIR="/srv/galeri/uploads"
 SITE_URL="https://namaanda.com"
 ANTHROPIC_API_KEY="TEMPEL_KUNCI_API_DI_SINI"
+MIDTRANS_SERVER_KEY="TEMPEL_SERVER_KEY_DI_SINI"
+MIDTRANS_IS_PRODUCTION="false"
+SMTP_HOST="smtp.gmail.com"
+SMTP_PORT="465"
+SMTP_USER="alamat@gmail.com"
+SMTP_PASS="TEMPEL_APP_PASSWORD_DI_SINI"
+MAIL_FROM="Nama Galeri <alamat@gmail.com>"
+OWNER_EMAIL="alamat@gmail.com"
 EOF
 sudo chmod 600 /srv/galeri/app/.env
 ```
@@ -121,6 +129,16 @@ sudo chmod 600 /srv/galeri/app/.env
 - Server butuh akses keluar HTTPS ke `api.anthropic.com` (firewall `ufw` di langkah 1 hanya membatasi koneksi masuk).
 - **Jangan** isi `AI_MOCK` di server. Mode itu hanya untuk uji lokal (jawaban contoh, tanpa API).
 - AI nonaktif setelah migrasi pertama; nyalakan di Pengaturan → Panduan AI setelah kunci terpasang. Jika kunci diganti, jalankan `sudo systemctl restart galeri` (variabel lingkungan hanya dibaca saat start).
+
+**Toko (Fase 8):**
+
+- **Midtrans:** buat akun di dashboard.midtrans.com. Mulai dengan **Sandbox** (uji, tanpa uang sungguhan): Server Key sandbox berawalan `SB-Mid-server-` dan `MIDTRANS_IS_PRODUCTION="false"`. Ganti ke kunci **Production** + `MIDTRANS_IS_PRODUCTION="true"` hanya setelah akun terverifikasi dan uji sandbox lewat domain berhasil. Kunci yang tidak cocok dengan mode ditolak (toko menganggap pembayaran belum diatur). Client Key tidak dipakai (Snap redirect).
+- Di dashboard Midtrans → Settings → Payment → Notification URL, isi **Payment Notification URL** `https://namaanda.com/api/pembayaran/midtrans` (untuk Sandbox dan Production masing-masing). Finish/Unfinish/Error Redirect URL tidak perlu diisi: aplikasi mengirim alamat halaman status pesanan di setiap transaksi.
+- **Jangan pernah** isi `PAYMENT_MOCK` (halaman bayar tiruan) atau `MAIL_MOCK` di server. `PAYMENT_MOCK` juga diblokir otomatis bersama `MIDTRANS_IS_PRODUCTION="true"` dan bila `SITE_URL` bukan localhost/`.test`.
+- **Email:** akun SMTP sendiri. Untuk Gmail: aktifkan verifikasi 2 langkah, buat *App password* (myaccount.google.com → Keamanan → Sandi aplikasi), isi sebagai `SMTP_PASS`; port 465 (SSL) atau 587 (STARTTLS). `MAIL_FROM` sebaiknya alamat yang sama dengan `SMTP_USER` supaya tidak masuk spam. `OWNER_EMAIL` menerima pemberitahuan setiap pesanan dibayar.
+- Server butuh akses keluar HTTPS ke `app.midtrans.com`/`api.midtrans.com` (sandbox: `app.sandbox.midtrans.com`/`api.sandbox.midtrans.com`) dan ke server SMTP (port 465 atau 587). Beberapa penyedia VPS memblokir port SMTP keluar secara default: cek dengan `nc -vz smtp.gmail.com 465` dan minta dibuka jika tertutup.
+- Toko nonaktif setelah migrasi pertama. Nyalakan di Pengaturan → Toko setelah zona ongkir diisi dan status "Pembayaran" dan "Email" di sana sudah siap. Jika kunci atau SMTP diganti, jalankan `sudo systemctl restart galeri`.
+- Tanpa cron: pesanan yang lewat batas bayar ditutup saat halaman toko, keranjang, atau menu Pesanan dibuka (karya kembali Tersedia).
 
 Build pertama:
 
@@ -255,6 +273,7 @@ Jika build gagal, server masih berhenti: perbaiki lalu build ulang, atau `git ch
 - [ ] Backup pertama ada di `/var/backups/galeri` dan salinannya di lokasi lain; uji pulihkan sekali.
 - [ ] Tautan di bio TikTok/Instagram diganti ke domain baru.
 - [ ] Pengaturan → Panduan AI: "Kunci API: terpasang", isi panduan, nyalakan AI, lalu coba satu tombol Bantu AI. Batas pengeluaran di Anthropic Console sudah dipasang.
+- [ ] Toko (jika dipakai): halaman Syarat & Ketentuan, Privasi, dan Pengembalian sudah diisi (tidak ada lagi penanda `[ISI: …]`). Pengaturan → Toko: zona ongkir lengkap, Pembayaran dan Email "siap", lalu nyalakan toko. Uji satu pembelian **Sandbox** lewat domain (simulator pembayaran Midtrans sandbox) sampai email "Pembayaran diterima" masuk dan pesanan muncul di Studio → Pesanan. Selesaikan pesanan uji itu lewat refund di dashboard Midtrans sandbox, lalu "Tandai dikembalikan dananya" di Studio (pesanan yang sudah dibayar tidak bisa dibatalkan). Baru setelah itu ganti ke kunci Production. Toko hanya bisa dinyalakan setelah ketiga halaman hukum lengkap.
 - [ ] (Opsional) Daftarkan `https://namaanda.com/sitemap.xml` di Google Search Console.
 
 ## Masalah umum
@@ -267,6 +286,9 @@ Jika build gagal, server masih berhenti: perbaiki lalu build ulang, atau `git ch
 | Foto gagal diunggah | Ukuran > 15 MB atau HEIC; izin tulis `/srv/galeri/uploads` (pemilik `galeri`) |
 | Bantu AI: "Kunci API Anthropic belum terpasang/ditolak" | `ANTHROPIC_API_KEY` di `/srv/galeri/app/.env`, lalu `sudo systemctl restart galeri`; kunci masih aktif di Console? |
 | Bantu AI: "Batas biaya/panggilan tercapai" | Pengaturan → Panduan AI (batas bulanan/harian, pemakaian bulan ini) |
+| Checkout: "Pembayaran online belum tersedia" | `MIDTRANS_SERVER_KEY` cocok dengan `MIDTRANS_IS_PRODUCTION` (sandbox `SB-Mid-server-…`)? Pengaturan → Toko menunjukkan alasannya. Restart setelah mengubah `.env`. |
+| Pesanan dibayar tapi tetap "Menunggu pembayaran" | Notification URL di dashboard Midtrans benar (`/api/pembayaran/midtrans`, HTTPS domain)? Lihat riwayat notifikasi di dashboard Midtrans; tombol "Cek status pembayaran" di Studio → Pesanan mengambil status langsung dari Midtrans. |
+| Email toko tidak terkirim | Linimasa pesanan menulis "Email gagal"; cek `SMTP_*`, app password, dan port keluar (`nc -vz smtp.gmail.com 465`). Tombol "Kirim ulang email" di detail pesanan. |
 | Login selalu kembali ke `/masuk` | Akses lewat `http://` atau IP: cookie sesi `Secure` hanya terkirim lewat HTTPS domain |
 | Perubahan karya tidak muncul di Galeri | Halaman di-cache; aksi Studio me-revalidate otomatis, cadangan maksimal 1 jam |
 | Foto yang dihapus masih terbuka lewat `/_next/image?url=…` | Varian hasil optimasi disimpan maks. 1 hari. Untuk menghapus segera: `sudo rm -rf /srv/galeri/app/.next/cache/images` |

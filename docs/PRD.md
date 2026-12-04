@@ -6,7 +6,7 @@
 
 Satu web app, satu domain, dengan dua sisi:
 
-- **Galeri (publik)** di `/`: etalase karya gambar dan patung clay milik Andi, ditampilkan seperti katalog marketplace (foto, spesifikasi, status, harga bila dijual). Isinya berasal dari karya yang diterbitkan di Studio. Di fase berikutnya Galeri berkembang menjadi toko untuk menjual karya.
+- **Galeri (publik)** di `/`: etalase karya gambar dan patung clay milik Andi, ditampilkan seperti katalog marketplace (foto, spesifikasi, status, harga bila dijual). Isinya berasal dari karya yang diterbitkan di Studio. Mulai Fase 8 Galeri juga menjadi toko: karya orisinal yang tersedia bisa dibeli langsung (keranjang, checkout tamu, pembayaran Midtrans).
 - **Studio (privat)** di `/studio`: content planner yang dibangun di Fase 1 (ide, pipeline, kalender, proyek, nanti analitik), ditambah pengelolaan karya untuk Galeri. Hanya bisa dibuka setelah login.
 
 Studio tetap bertujuan menaikkan followers dan engagement TikTok/Instagram lewat ritme 2-3 post per minggu yang konsisten dan keputusan berdasarkan data sendiri. Galeri memberi tempat permanen yang rapi untuk karya jadi, yang selama ini hanya tersebar di feed media sosial.
@@ -105,6 +105,8 @@ Satu domain, dua sisi. Semua URL Studio diawali `/studio` dan wajib login; selai
 | Sisi | URL | Akses |
 | --- | --- | --- |
 | Galeri | `/`, `/karya`, `/karya/[slug]`, `/tentang` | Publik |
+| Toko (Fase 8) | `/keranjang`, `/checkout`, `/pesanan/[token]` (noindex), `/syarat-ketentuan`, `/privasi`, `/pengembalian` | Publik; status pesanan hanya lewat tautan bertoken |
+| Notifikasi pembayaran | `POST /api/pembayaran/midtrans` | Publik untuk Midtrans, dijaga signature |
 | Login | `/masuk` | Publik (form login Studio, tidak ditautkan dari Galeri) |
 | Studio | `/studio/...` | Hanya setelah login |
 
@@ -118,10 +120,14 @@ Header berisi nama/logo, menu Beranda · Karya · Tentang, dan ikon Instagram/Ti
 | G2 | Karya | `/karya` | Katalog semua karya terbit, gaya marketplace |
 | G3 | Detail karya | `/karya/[slug]` | Foto, spesifikasi, cerita proses, ketersediaan/harga, kontak |
 | G4 | Tentang | `/tentang` | Profil, cara kerja, kontak (lihat Pertanyaan terbuka) |
+| G5 | Keranjang | `/keranjang` | Karya yang akan dibeli (Fase 8) |
+| G6 | Checkout | `/checkout` | Data pengiriman, ongkir, persetujuan, lanjut bayar (Fase 8) |
+| G7 | Status pesanan | `/pesanan/[token]` | Status, item, resi, bayar lagi (Fase 8) |
+| G8 | Halaman hukum | `/syarat-ketentuan`, `/privasi`, `/pengembalian` | Syarat & Ketentuan, Kebijakan Privasi, Pengembalian (Fase 8) |
 
 ### Studio (privat)
 
-Studio punya 12 menu. Di desktop tampil sebagai sidebar; di HP tampil sebagai bottom navigation berisi Beranda, Pipeline, tombol + Ide di tengah, Kalender, dan Lainnya. Menu Karya ditaruh di sidebar setelah Proyek dan Seri, dan menu Tampilan setelah Pengaturan.
+Studio punya 13 menu. Di desktop tampil sebagai sidebar; di HP tampil sebagai bottom navigation berisi Beranda, Pipeline, tombol + Ide di tengah, Kalender, dan Lainnya. Menu Karya ditaruh di sidebar setelah Proyek dan Seri, lalu Pesanan (Fase 8); menu Tampilan setelah Pengaturan.
 
 | No | Menu | Route | Fungsi | Isi utama |
 | --- | --- | --- | --- | --- |
@@ -137,6 +143,7 @@ Studio punya 12 menu. Di desktop tampil sebagai sidebar; di HP tampil sebagai bo
 | 10 | Pengaturan | `/studio/pengaturan` | Konfigurasi | Pilar, format, hook, slot jadwal, target, profil publik, akun dan keamanan, ekspor dan backup |
 | 11 | Karya | `/studio/karya` | Mengelola karya untuk Galeri | Daftar karya, foto, spesifikasi, publikasi, ketersediaan dan harga |
 | 12 | Tampilan | `/studio/tampilan` | Mengatur tema seluruh situs | Warna terang/gelap, font, ukuran teks h1-h6, radius, animasi (Fase 7: tingkat Mati/Halus/Penuh per sisi, jeda, jarak, Putar ulang), preset, pratinjau, reset ke tampilan awal (Fase 6) |
+| 13 | Pesanan | `/studio/pesanan` | Memproses penjualan (Fase 8) | Daftar pesanan dengan filter, badge "perlu diproses", detail pembeli, linimasa, aksi proses/kirim/selesai/batal/tandai dana dikembalikan |
 
 Tombol **+ Ide** selalu tersedia di semua halaman Studio (floating button di HP, shortcut `N` di desktop).
 
@@ -233,6 +240,7 @@ Tombol **+ Ide** selalu tersedia di semua halaman Studio (floating button di HP,
 - Profil publik untuk Galeri: nama tampilan, tagline, bio singkat, foto profil, kota (opsional), tautan Instagram/TikTok, nomor WhatsApp dan email kontak. Field yang kosong tidak ditampilkan di Galeri.
 - Akun dan keamanan: ganti password, daftar sesi aktif, keluar dari semua perangkat.
 - Panduan AI dan pemakaian AI (mulai Fase 3, lihat bagian "Asisten AI").
+- Toko (tab sendiri `?tab=toko`, Fase 8): toko aktif/nonaktif (default nonaktif; tidak bisa dinyalakan selama halaman hukum masih berisi penanda `[ISI: …]`, mematikan selalu boleh), batas waktu bayar (15-1440 menit, default 60), zona ongkir (nama, tarif per pesanan, provinsi, aktif, urutan; satu provinsi hanya di satu zona aktif), kesiapan halaman hukum (jumlah isian per halaman + pratinjau draf), dan status konfigurasi pembayaran/email tanpa pernah menampilkan kunci atau isi SMTP, plus URL notifikasi untuk dashboard Midtrans.
 - Ekspor (tab sendiri): CSV per data (ide, konten, post + metrik H+1/H+7, snapshot followers, karya) dengan pemisah `;`, BOM UTF-8, dan waktu WIB, supaya langsung terbuka benar di Excel berlocale Indonesia. JSON lengkap berisi semua tabel data, tanpa tabel auth (AdminUser, Session, LoginChallenge, LoginAttempt) dan tanpa file foto (hanya `storageKey`). Backup database tetap lewat cron server; impor/pulihkan belum ada.
 
 ### 11. Karya (untuk Galeri)
@@ -252,12 +260,19 @@ Isi menu:
   - Urutkan, pilih cover, dan isi teks alternatif.
   - Server mengecilkan foto, mengubahnya ke WebP, dan menghapus metadata EXIF (termasuk lokasi GPS) sebelum disimpan.
 - **Video proses:** pilih konten berstatus Posted. Galeri menampilkan tautan ke post TikTok/Instagram-nya.
-- **Ketersediaan:** Koleksi pribadi (tidak dijual), Tersedia, Dipesan, atau Terjual. Harga dalam Rupiah, dengan pilihan tampilkan harga atau "Harga atas permintaan".
+- **Ketersediaan:** Koleksi pribadi (tidak dijual), Tersedia, Dipesan, atau Terjual. Harga dalam Rupiah, dengan pilihan tampilkan harga atau "Harga atas permintaan". Mulai Fase 8, selama karya ada di pesanan aktif ketersediaannya diatur pesanan (Dipesan saat menunggu bayar, Terjual setelah dibayar): tidak bisa diubah manual dan karya tidak bisa dihapus. Detail karya menampilkan pesanan terkait.
 - **Unggulan:** tandai karya untuk tampil di Beranda Galeri, dengan urutan.
 - **Publikasi:**
   - Alurnya Draft → Terbit (mencatat `publishedAt`) → Diarsipkan. Hanya karya Terbit yang muncul di Galeri.
   - Pratinjau Draft di `/studio/karya/[id]/pratinjau` memakai tampilan detail Galeri.
 - **Syarat terbit** (dicek server): judul, medium, tahun, dan minimal 1 foto dengan teks alternatif.
+
+### 13. Pesanan (Fase 8)
+
+- **Daftar:** filter status lewat URL (`?status=perlu-diproses` = Dibayar + Diproses, dipakai Beranda), rentang tanggal WIB, cari kode/nama pembeli; badge jumlah "perlu diproses"; penanda pesanan yang dananya perlu dikembalikan.
+- **Detail:** data pembeli (nama, email, WhatsApp, alamat lengkap + tombol salin alamat untuk kurir), catatan pembeli, item (snapshot judul, harga, foto), subtotal, ongkir (zona), total, pembayaran (status Midtrans, metode, id transaksi), batas bayar, dan linimasa semua kejadian (status, pembayaran, email, catatan).
+- **Aksi** (hanya yang sah untuk status sekarang): Proses, Kirim (kurir + nomor resi wajib → email ke pembeli), Selesai, Batalkan (hanya sebelum dibayar; transaksi Midtrans ikut dibatalkan), Tandai dikembalikan dananya (refund dilakukan di dashboard Midtrans), Kirim ulang email, Cek status pembayaran (Status API Midtrans), Tambah catatan.
+- Beranda menampilkan kartu "Pesanan perlu diproses" saat toko aktif atau ada pesanan.
 
 ## Spesifikasi Galeri (publik)
 
@@ -265,7 +280,7 @@ Prinsip desain:
 
 - Foto karya adalah pusat perhatian; tampilannya bersih.
 - Cepat di HP, karena pengunjung kebanyakan datang dari link di bio.
-- Kartu dan halaman detail memakai struktur produk marketplace, supaya fase Toko cukup menambah tombol beli, keranjang, dan checkout.
+- Kartu dan halaman detail memakai struktur produk marketplace; Fase 8 menambah tombol beli, keranjang, dan checkout.
 
 ### G1. Beranda `/`
 
@@ -280,7 +295,7 @@ Prinsip desain:
 - Grid kartu produk: 2 kolom di HP, 3-4 kolom di desktop.
 - Isi kartu: foto cover rasio 4:5, judul, medium dan tahun, badge ketersediaan, serta harga (jika ditampilkan) atau "Koleksi pribadi".
 - Filter: medium (Gambar, Clay, Campuran), ketersediaan (Semua, Tersedia, Terjual/Koleksi), dan tahun.
-- Urutan: Terbaru atau Unggulan. Urutan berdasarkan harga ditambahkan saat toko aktif.
+- Urutan: Terbaru, Unggulan, atau harga (terendah/tertinggi, Fase 8). Karya tanpa harga tampil (atau harga disembunyikan) selalu setelah karya berharga dan tidak ikut diurutkan menurut harga, supaya urutan tidak membocorkan harga tersembunyi.
 - Pencarian berdasarkan judul.
 - Filter dan urutan disimpan di URL (mis. `/karya?medium=CLAY&status=AVAILABLE`) supaya bisa dibagikan.
 - 24 karya per halaman, dengan tombol "Muat lagi". Ada empty state jika filter tidak menemukan apa-apa.
@@ -289,7 +304,7 @@ Prinsip desain:
 
 - **Foto:** galeri bisa digeser di HP, thumbnail di desktop; ketuk untuk layar penuh dan zoom.
 - **Panel info** seperti halaman produk: judul, badge ketersediaan, harga atau "Harga atas permintaan", medium, ukuran, bahan, dan tahun.
-- **Tombol utama Tanya karya ini:** membuka WhatsApp (atau email) dengan pesan berisi judul dan URL karya. Di fase Toko tombol ini menjadi **Beli** / **Tambah ke keranjang**.
+- **Tombol utama Tanya karya ini:** membuka WhatsApp (atau email) dengan pesan berisi judul dan URL karya. Jika karya bisa dibeli (toko aktif + Terbit + Tersedia + harga ditampilkan + harga > 0), tombol utama menjadi **Beli** (masuk keranjang lalu ke checkout) dan **Tambah ke keranjang**; "Tanya karya ini" tetap ada sebagai pilihan kedua.
 - **Cerita karya:** deskripsi.
 - **Proses:** foto progres terpilih dan tautan "Tonton prosesnya di TikTok/Instagram". Hanya tautan biasa, tanpa embed script pihak ketiga.
 - **Karya lain** dengan medium yang sama (4 kartu).
@@ -300,13 +315,21 @@ Prinsip desain:
 
 - Foto, bio, perjalanan belajar menggambar dan clay, kontak, tautan sosial.
 
+### G5-G8. Toko (Fase 8)
+
+- **Keranjang** `/keranjang`: disimpan di browser (localStorage, maks. 10 karya, tanpa cookie); isi selalu dibaca ulang dari server (judul, harga, ketersediaan). Karya yang sudah tidak bisa dibeli ditandai dan tidak ikut checkout. Ikon keranjang dengan jumlah karya di header saat toko aktif.
+- **Checkout** `/checkout` (tanpa akun): nama, email, WhatsApp, alamat, provinsi (38 provinsi), kota/kabupaten, kecamatan, kode pos, catatan, dan persetujuan Syarat & Ketentuan. Ongkir langsung terlihat setelah provinsi dipilih; provinsi tanpa zona tidak bisa checkout ("hubungi kami"). Total dihitung ulang di server. Lanjut ke halaman bayar Midtrans (Snap redirect: VA, QRIS, e-wallet, kartu sesuai akun Midtrans). Pembatasan 10 percobaan checkout per 15 menit dan 30 per hari per IP, serta maks. 2 pesanan menunggu pembayaran per email (mencegah stok ditahan dan email massal lewat SMTP pemilik). Galat dari server tetap tampil di dekat tombol bayar dan menerima fokus.
+- **Status pesanan** `/pesanan/[token]`: tautan bertoken acak 128-bit (dikirim di email dan dibuka setelah membayar), `noindex`. Menampilkan kode, status, item, ongkir, total, batas bayar + tombol bayar lagi saat menunggu, kurir + resi saat dikirim. Penerima hanya nama, kota, dan provinsi (tanpa alamat lengkap, email, atau WhatsApp), karena tautan bisa diteruskan.
+- **Halaman hukum:** Syarat & Ketentuan, Kebijakan Privasi, Pengembalian; draf dengan penanda `[ISI: …]` yang wajib diisi dan ditinjau pemilik sebelum go-live. Selama masih ada penanda (termasuk yang salah tulis), halaman publik hanya tampil "sedang disiapkan" (`noindex`, tidak di sitemap) dan toko tidak bisa dinyalakan; selama toko aktif, Profil publik tidak bisa dikosongkan sampai halaman hukum kembali berpenanda; draf lengkap dengan sorotan penanda hanya di pratinjau Studio `/studio/hukum/[halaman]`. Ditaut dari footer (saat toko aktif) dan checkout.
+- **Email** (SMTP akun sendiri): pesanan dibuat (dengan tautan bayar dan status), pembayaran diterima, pesanan dikirim (resi), dibatalkan, kedaluwarsa; pemberitahuan ke pemilik setiap pesanan dibayar.
+
 ### Kebutuhan Galeri
 
 - **SEO:**
   - Judul dan deskripsi per halaman.
   - Gambar Open Graph = foto cover, supaya tautan tampil bagus saat dibagikan di WhatsApp/Instagram.
-  - `sitemap.xml`, dan `robots.txt` yang melarang `/studio` dan `/masuk`.
-  - Data terstruktur schema.org `VisualArtwork`, nanti ditambah `Product` + `Offer`.
+  - `sitemap.xml`, dan `robots.txt` yang melarang `/studio`, `/masuk`, `/keranjang`, `/checkout`, `/pesanan`, dan `/api/`.
+  - Data terstruktur schema.org `VisualArtwork`; karya yang bisa dibeli ditambah `Product` + `Offer` (harga IDR, ketersediaan).
 - **Performa:**
   - Halaman Galeri di-cache dan diperbarui saat karya disimpan di Studio.
   - Gambar lewat `next/image`: ukuran responsif, WebP/AVIF, lazy load.
@@ -397,7 +420,8 @@ Studio hanya untuk satu pemilik. Tidak ada pendaftaran publik.
 - **Header keamanan:** Content-Security-Policy (termasuk `frame-ancestors 'none'`), `Referrer-Policy`, dan HSTS saat di-hosting.
 - **Rahasia** (secret sesi, kredensial database) hanya di variabel lingkungan, tidak pernah di repo.
 - **2FA TOTP wajib** dengan aplikasi authenticator, dengan 10 kode pemulihan sekali pakai. Reset darurat hanya lewat skrip CLI di server.
-- Galeri tidak memasang cookie apa pun untuk pengunjung.
+- Galeri tidak memasang cookie apa pun untuk pengunjung (keranjang di localStorage).
+- **Pembayaran (Fase 8):** Server Key Midtrans hanya di server. Notifikasi pembayaran diverifikasi signature SHA512 dan dikonfirmasi ulang ke Status API; pemrosesannya idempoten. Harga dan total tidak pernah diterima dari client. Data pembeli hanya terlihat di Studio dan tidak ditulis ke log. Mode uji pembayaran (`PAYMENT_MOCK`) tidak pernah aktif bersama kunci production.
 
 ## Alur pengguna
 
@@ -598,7 +622,7 @@ Rantai inti Studio: **Idea → Content → Post → MetricSnapshot**. Rantai Gal
 | ExperimentPost | experimentId, postId, variant (A, B) | penghubung; satu post satu varian per eksperimen |
 | WeeklyReview | id, weekStart (Senin 00.00 WIB), wins, repeat, stop, focusNext, summaryJson (ringkasan beku), plannedContentIds | satu per minggu (Fase 5) |
 | SuggestionDismissal | id, key (aturan:platform:subjek, unik), until | "Sembunyikan 7 hari" (Fase 5) |
-| Setting | id, weeklyPostTarget, postingSlotsJson, scoreWeightsJson, tiktokHandle, igHandle, followerTargetJson, siteName, tagline, bio (singkat, Beranda), aboutText (panjang, Tentang), avatarKey, city, whatsapp, contactEmail | satu baris |
+| Setting | id, weeklyPostTarget, postingSlotsJson, scoreWeightsJson, tiktokHandle, igHandle, followerTargetJson, siteName, tagline, bio (singkat, Beranda), aboutText (panjang, Tentang), avatarKey, city, whatsapp, contactEmail, shopEnabled (Fase 8), paymentWindowMin (15-1440) | satu baris |
 | ThemeSetting | id, version, tokensJson (warna per mode, font, tipografi display/h1-h6/isi/label, radius per komponen, animasi, mode default), updatedAt | satu baris (Fase 6); tidak ada = nilai default |
 | Artwork | id, slug (unik), title, summary, description, medium, year, widthCm, heightCm, depthCm, materials, weightGram, projectId, visibility (DRAFT, PUBLISHED, ARCHIVED), availability (NOT_FOR_SALE, AVAILABLE, RESERVED, SOLD), priceIdr, showPrice, isFeatured, featuredOrder, publishedAt | N:1 Project; 1:N ArtworkImage; N:M Content |
 | ArtworkImage | id, artworkId, storageKey, width, height, alt, order, isCover, isProcess (foto progres untuk bagian Proses, bukan foto karya jadi) | N:1 Artwork |
@@ -609,6 +633,12 @@ Rantai inti Studio: **Idea → Content → Post → MetricSnapshot**. Rantai Gal
 | LoginChallenge | id, tokenHash (unik), adminUserId, kind (VERIFY, SETUP), pendingTotpSecret, expiresAt | tahap login 10 menit antara password benar dan 2FA |
 | LoginAttempt | id, key (IP atau email), success, createdAt | dasar pembatasan login |
 | AiGuide | id, isEnabled, model, voiceJson (formal/santai, campuran Inggris, sapaan, emoji, panjang caption, CTA favorit), voiceNotes, examplesJson, creatorFacts, hashtagSetsJson (per pilar + platform), avoidNotes, monthlyBudgetUsd, dailyCallLimit | satu baris (Fase 3) |
+| Order | id, code (unik, `GSK-yyMMdd-XXXX`), statusToken (unik, 128-bit), status (PENDING_PAYMENT, PAID, PROCESSING, SHIPPED, COMPLETED, EXPIRED, CANCELLED, REFUNDED), buyerName, buyerEmail, buyerPhone, address, province (kode), city, district, postalCode, note, subtotalIdr, shippingIdr, totalIdr (= subtotal + ongkir, CHECK), shippingZone (nama, snapshot), expiresAt, paidAt, shippedAt, completedAt, cancelledAt, refundedAt, courier, trackingNumber | 1:N OrderItem, OrderEvent, Payment (Fase 8) |
+| OrderItem | id, orderId, artworkId (null jika karya dihapus), title, slug, priceIdr (> 0), imageKey (salinan foto) | snapshot karya; unik per pesanan + karya |
+| OrderEvent | id, orderId, type (CREATED, STATUS, PAYMENT, EMAIL_SENT, EMAIL_FAILED, NOTE), fromStatus, toStatus, message, actor (system, buyer, admin, midtrans), createdAt | linimasa pesanan |
+| Payment | id, orderId, provider (MIDTRANS, MOCK), providerOrderId (unik), redirectUrl, grossAmountIdr, providerStatus, paymentType, transactionId, lastPayloadJson (field terpilih), lastCheckedAt | transaksi pembayaran |
+| ShippingZone | id, name, provinces (kode), feeIdr (≥ 0), isActive, order | tarif tetap per pesanan |
+| CheckoutAttempt | id, key (hash IP), createdAt | dasar pembatasan checkout; tidak diekspor |
 | AiRun | id, feature, model, promptVersion, targetType (IDEA, PROJECT, CONTENT, POST, ARTWORK, REVIEW, EVAL), targetId, inputTokens, outputTokens, cacheReadTokens, cacheWriteTokens, costUsd, durationMs, status (RUNNING, OK, ERROR, REFUSED), errorMessage, outputJson, accepted, createdAt | log setiap panggilan AI (Fase 3) |
 
 **Aturan data**
@@ -624,7 +654,9 @@ Rantai inti Studio: **Idea → Content → Post → MetricSnapshot**. Rantai Gal
 - Artwork hanya bisa PUBLISHED jika punya judul, medium, tahun, dan minimal 1 foto dengan teks alternatif.
 - Slug Artwork unik dan hanya huruf kecil, angka, dan tanda hubung. Saat slug berubah, slug lama disimpan di ArtworkSlugRedirect.
 - Harga disimpan sebagai Rupiah bulat (`Int`). Jika `showPrice = false`, harga tidak pernah dikirim ke Galeri.
-- Artwork yang sudah terjual tidak dihapus, hanya diarsipkan (nanti dirujuk oleh pesanan).
+- Artwork yang sudah terjual tidak dihapus, hanya diarsipkan. Artwork di pesanan aktif juga tidak bisa dihapus, dan ketersediaannya hanya diubah oleh pesanan.
+- Pesanan (Fase 8): harga, ongkir, dan total dihitung server dari database. Karya dipesan secara atomik (Tersedia → Dipesan, bersyarat harga yang dibaca); kedaluwarsa atau batal → Tersedia; dibayar → Terjual. Setiap perubahan status bersyarat status lama, jadi notifikasi ganda tidak menggandakan perubahan, linimasa, atau email. Pembayaran yang masuk setelah pesanan kedaluwarsa diterima jika semua karyanya masih Tersedia; jika tidak, pesanan diberi catatan bahwa dana perlu dikembalikan.
+- Kedaluwarsa dicek saat data dibaca (tanpa cron) dan lewat notifikasi Midtrans; dalam mode Midtrans ada tenggang 10 menit dan Status API dicek dulu.
 - File unggahan disimpan dengan nama acak (`storageKey`). Menghapus foto juga menghapus filenya.
 - AiRun tidak menyimpan gambar atau isi prompt lengkap, hanya metadata dan hasil (`outputJson`). `costUsd` dihitung dari jumlah token × harga model yang dicatat di kode.
 - Panggilan AI ditolak sebelum dikirim jika AI nonaktif, biaya bulan berjalan sudah mencapai `monthlyBudgetUsd`, atau jumlah panggilan hari ini sudah mencapai `dailyCallLimit` (hari dan bulan WIB). Penolakan ini tidak dicatat.
@@ -654,6 +686,8 @@ Monolit Next.js (App Router, TypeScript) + Prisma. Logika analitik = fungsi murn
 | Penyimpanan file | Disk server (folder `uploads/` di luar repo) lewat `lib/storage.ts`, bisa diganti S3-compatible |
 | Pemrosesan gambar | sharp (resize, WebP, hapus EXIF) |
 | Asisten AI | Claude API lewat `@anthropic-ai/sdk`, default Claude Opus 5.5, hanya dari server (mulai Fase 3) |
+| Pembayaran | Midtrans Snap redirect lewat REST `fetch` (tanpa SDK, tanpa skrip pihak ketiga di Galeri), notifikasi + Status API (Fase 8) |
+| Email | nodemailer lewat SMTP akun sendiri; mode uji menulis ke folder lokal (Fase 8) |
 | Test | Vitest |
 
 **Struktur folder**
@@ -761,7 +795,7 @@ flowchart LR
   F5["Fase 5: Saran + AI analisis ✅<br/>Mesin aturan, Eksperimen,<br/>Review mingguan + draf AI,<br/>PWA offline, Ekspor/backup"]
   F6["Fase 6: Tampilan ✅<br/>Token tema, mode gelap/terang,<br/>menu Tampilan + reset,<br/>redesain Galeri & Studio"]
   F7["Fase 7: Animasi & interaksi ✅<br/>Transisi halaman, gerak halus,<br/>detail interaksi,<br/>reduced motion"]
-  F8["Fase 8: Toko<br/>Keranjang, checkout,<br/>pembayaran, ongkir,<br/>pesanan, stok/edisi"]
+  F8["Fase 8: Toko ✅ (mode uji)<br/>Keranjang, checkout tamu,<br/>Midtrans, ongkir per zona,<br/>Pesanan, email, halaman hukum"]
   F9["Nanti<br/>Impor API IG/TikTok,<br/>Notifikasi, Tanya data (chat AI)"]
   F1 --> F2
   F2 --> F3
@@ -775,18 +809,14 @@ flowchart LR
 
 Fase 4 (Data) menyiapkan struktur untuk impor API: ID post dari platform di Post, dan sumber data (manual/API) di MetricSnapshot dan AccountSnapshot. Panggilan API-nya sendiri belum ada.
 
-**Fase 8: Toko (garis besar)**
+**Fase 8: Toko (spesifikasi final)**
 
-Dirancang sekarang supaya model data Galeri tidak perlu dibongkar; detailnya diputuskan saat fase ini dimulai.
+Keputusan pengguna 30 Nov 2026: pembayaran **Midtrans** (Snap redirect), ongkir **tarif tetap per zona**, hanya **karya orisinal** (stok 1), email lewat **SMTP akun sendiri**. Keputusan teknis S1-S15 dan hasil implementasi di `docs/FASE-8.md`. Spesifikasinya tertulis di "Struktur situs", menu 10, 11, 13, "G5-G8. Toko", "Autentikasi dan keamanan", "Model data", dan "Arsitektur".
 
-- Pembeli checkout sebagai tamu (nama, email, WhatsApp, alamat). Akun pembeli opsional, belakangan.
-- Keranjang, checkout, dan pembayaran lewat payment gateway Indonesia (mis. Midtrans atau Xendit: VA, QRIS, e-wallet), status pesanan, email konfirmasi.
-- Ongkir: tarif tetap per zona dulu, integrasi kurir belakangan.
-- Karya orisinal = stok 1, otomatis Terjual setelah dibayar. Cetakan/edisi = stok N (field `editionSize`, `stock`).
-- Model tambahan: Order, OrderItem, Payment, ShippingAddress. Menu Pesanan di Studio.
-- Halaman Syarat & Ketentuan, Kebijakan Privasi, dan Pengembalian.
+- Selesai di mode uji (`PAYMENT_MOCK`) dan jalur sandbox (diuji dengan `fetch` tiruan). Go-live menunggu deploy (Midtrans butuh URL notifikasi https), akun Midtrans production, dan peninjauan halaman hukum (`docs/DEPLOY.md`).
+- Belum: cetakan/edisi (stok > 1), akun pembeli, integrasi kurir/tarif otomatis, kupon, pajak/faktur, refund otomatis lewat API (refund di dashboard Midtrans lalu ditandai di Studio), notifikasi push.
 
-**Di luar scope sampai fase Toko:** pembayaran online, akun pembeli.
+**Di luar scope saat ini:** akun pembeli, cetakan/edisi.
 
 **Di luar scope keseluruhan saat ini:** posting otomatis, AI yang menyimpan atau memposting tanpa persetujuan, gambar/video buatan AI, multi-user, platform selain TikTok/Instagram.
 
@@ -851,6 +881,22 @@ Rinciannya E1-E11 dan "Hasil dan keputusan implementasi" di `docs/FASE-5.md`; is
 - [x] Mulai sekarang fokus pada penyempurnaan tampilan. Fase 6 = Tampilan (sistem desain, mode gelap/terang, menu Tampilan dengan kustomisasi tersimpan dan reset), Fase 7 = animasi dan detail interaksi, Toko menjadi Fase 8.
 - [x] Bahasa visual diambil dari dua referensi pengguna: "Euronium" untuk Galeri, "AKA" untuk Studio. Fraunces diganti sans grotesk (Inter Tight + Inter).
 - [x] Satu tema untuk Galeri dan Studio; warna per mode, selebihnya bersama. Rincian T1-T15 di `docs/FASE-6.md`.
+
+**Keputusan (30 November 2026)**
+
+- [x] Fase 8 (Toko) dimulai sebelum deploy: dibangun dan diuji lokal dengan mode uji dan sandbox Midtrans; go-live menunggu deploy, akun Midtrans production, dan peninjauan halaman hukum.
+- [x] Midtrans (Snap redirect, tanpa skrip pihak ketiga di Galeri), tarif per zona, karya orisinal saja, email SMTP akun sendiri.
+
+**Keputusan (2 Desember 2026, Fase 8)**
+
+Rinciannya S1-S15 dan "Hasil dan keputusan implementasi" di `docs/FASE-8.md`.
+
+- [x] Midtrans lewat REST `fetch` (tanpa pustaka `midtrans-client`), Snap redirect, notifikasi diverifikasi signature + Status API, sinkron juga dari halaman status pesanan dan Studio (tanpa cron).
+- [x] Keranjang menyimpan slug karya (pengenal publik), bukan id internal.
+- [x] Pembayaran terlambat diterima hanya jika semua karyanya masih Tersedia; selain itu dicatat "dana perlu dikembalikan".
+- [x] Halaman status pesanan tidak menampilkan alamat lengkap, email, atau WhatsApp.
+- [x] Email lewat nodemailer 10 (SMTP akun sendiri), dikirim setelah respons; gagal kirim tidak membatalkan pesanan.
+- [x] (3 Des 2026) Halaman hukum disembunyikan dari publik selama masih ada penanda `[ISI: …]`: publik melihat "sedang disiapkan", toko tidak bisa dinyalakan, draf hanya di pratinjau Studio.
 
 **Pertanyaan terbuka**
 

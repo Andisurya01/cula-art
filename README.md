@@ -1,6 +1,6 @@
 # Galeri & Studio Karya
 
-_Nama sementara; sebelumnya Content Growth Planner._ Satu web app di satu domain: **Galeri** publik untuk memamerkan (dan nanti menjual) karya gambar dan patung clay, dan **Studio** privat (wajib login) untuk merencanakan, memproduksi, dan mengevaluasi konten TikTok/Instagram. Spesifikasi lengkap ada di [docs/PRD.md](docs/PRD.md).
+_Nama sementara; sebelumnya Content Growth Planner._ Satu web app di satu domain: **Galeri** publik untuk memamerkan dan menjual karya gambar dan patung clay, dan **Studio** privat (wajib login) untuk merencanakan, memproduksi, dan mengevaluasi konten TikTok/Instagram. Spesifikasi lengkap ada di [docs/PRD.md](docs/PRD.md).
 
 ## Status
 
@@ -13,7 +13,7 @@ _Nama sementara; sebelumnya Content Growth Planner._ Satu web app di satu domain
 | 5. Saran + AI analisis | Mesin aturan + kartu saran, Eksperimen A/B, Review Mingguan (+ draf AI), "Kenapa?" di detail post, PWA Studio + ide offline, ekspor CSV/JSON | Selesai 8 Nov 2026 ([docs/FASE-5.md](docs/FASE-5.md)) |
 | 6. Tampilan | Token tema, mode gelap/terang, menu Tampilan (kustomisasi + reset), redesain Galeri dan Studio | Selesai 25 Nov 2026 ([docs/FASE-6.md](docs/FASE-6.md)) |
 | 7. Animasi & interaksi | Animasi dan detail interaksi dari token tema, transisi halaman, skeleton memuat | Selesai 28 Nov 2026 ([docs/FASE-7.md](docs/FASE-7.md)) |
-| 8. Toko | Keranjang, checkout, pembayaran, ongkir, pesanan | Belum |
+| 8. Toko | Keranjang, checkout tamu, Midtrans, ongkir per zona, email SMTP, menu Pesanan, halaman hukum | Selesai 2 Des 2026 (mode uji); go-live menunggu deploy, akun Midtrans production, dan peninjauan halaman hukum ([docs/FASE-8.md](docs/FASE-8.md)) |
 
 ## Kebutuhan
 
@@ -34,6 +34,10 @@ _Nama sementara; sebelumnya Content Growth Planner._ Satu web app di satu domain
    | `SITE_URL` | URL publik tanpa `/` di akhir (sitemap, Open Graph, tautan WhatsApp) |
    | `ANTHROPIC_API_KEY` | kunci Claude API untuk Asisten AI (dibuat sendiri di Anthropic Console; boleh kosong, tombol AI lalu menampilkan error) |
    | `AI_MOCK` | opsional, `1` = mode uji: jawaban contoh tanpa API dan tanpa biaya (hanya lokal, jangan di server) |
+   | `MIDTRANS_SERVER_KEY`, `MIDTRANS_IS_PRODUCTION` | toko: Server Key Midtrans (sandbox berawalan `SB-Mid-server-`, `MIDTRANS_IS_PRODUCTION="false"`); kunci yang tidak cocok dengan mode ditolak |
+   | `PAYMENT_MOCK` | opsional, `1` = halaman bayar tiruan tanpa Midtrans (hanya lokal; diblokir bersama `MIDTRANS_IS_PRODUCTION=true`) |
+   | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `MAIL_FROM`, `OWNER_EMAIL` | email toko lewat SMTP akun sendiri (mis. Gmail + app password); `OWNER_EMAIL` menerima pemberitahuan pesanan dibayar |
+   | `MAIL_MOCK`, `MAIL_OUTBOX_DIR` | opsional, `MAIL_MOCK=1` = email tidak dikirim, ditulis sebagai `.eml` + `.html` ke folder (default `./.mail-outbox`) |
 
 3. Lalu:
 
@@ -49,6 +53,7 @@ epo eksperimencontent planner"
 
 4. Buka `http://localhost:3000/masuk`, login, pindai QR dengan aplikasi authenticator, simpan 10 kode pemulihan. Studio ada di `/studio`, Galeri publik di `/`.
 5. Asisten AI (opsional): isi `ANTHROPIC_API_KEY` (atau `AI_MOCK=1` untuk mencoba tanpa biaya), restart server, lalu Studio → Pengaturan → Panduan AI: isi panduan dan nyalakan AI. Pasang juga batas pengeluaran di Anthropic Console.
+6. Toko (opsional): untuk mencoba tanpa Midtrans dan tanpa mengirim email, isi `PAYMENT_MOCK=1` dan `MAIL_MOCK=1`, restart, lalu Studio → Pengaturan → Toko: tambah zona ongkir dan nyalakan toko. Toko baru bisa dinyalakan setelah semua isian `[ISI: …]` di halaman hukum diisi (`src/features/legal/content/*.ts` + kontak dan kota di Profil publik; cek lewat tombol Pratinjau di tab Toko). Selama itu, halaman hukum publik hanya tampil "sedang disiapkan". Karya Terbit + Tersedia + Tampilkan harga mendapat tombol **Beli**. Uji sandbox: isi Server Key sandbox dari dashboard Midtrans (tanpa `PAYMENT_MOCK`); notifikasi pembayaran tidak sampai ke laptop, jadi status disinkronkan dari halaman status pesanan dan tombol "Cek status pembayaran" di Studio.
 
 Data contoh (opsional, hapus lagi dengan `--hapus`):
 
@@ -81,7 +86,9 @@ Next.js 16 (App Router, Server Actions, `proxy.ts`) · TypeScript strict · Pris
 
 ```
 src/proxy.ts                    cek cepat cookie sesi untuk /studio/*
-src/app/(galeri)/               Galeri publik: Beranda, karya/, karya/[slug]/, tentang/ (+ opengraph-image)
+src/app/(galeri)/               Galeri publik: Beranda, karya/, karya/[slug]/, tentang/ (+ opengraph-image); toko: keranjang/, checkout/,
+                                pesanan/[token]/ (status pesanan, + bayar-uji/ di mode uji), syarat-ketentuan/, privasi/, pengembalian/
+src/app/api/pembayaran/         notifikasi pembayaran Midtrans (midtrans/) dan tombol halaman bayar tiruan (uji/)
 src/app/masuk/                  login Studio (password → kode 2FA)
 src/app/studio/(app)/<menu>/    Studio: beranda (/studio), ide, pipeline, kalender, proyek, karya, postingan, analitik, eksperimen, review, pengaturan, tampilan
 src/app/studio/ai/               Route Handler Asisten AI (POST → NDJSON bertahap)
@@ -89,6 +96,9 @@ src/app/media/[...key]/         penyaji foto unggahan; src/app/api/health/ cek h
 src/features/<domain>/          components/, actions.ts (Server Actions, diawali requireAdmin), schema.ts (Zod), queries.ts
 src/features/auth/              sesi, TOTP, password, lockout, requireAdmin (dal.ts)
 src/features/gallery/           satu-satunya pintu data Galeri (queries.ts → DTO publik), teks Galeri (copy.ts)
+src/features/shop/              toko: domain murni (total, status, signature Midtrans, provinsi, keranjang), pesanan + reservasi,
+                                pembayaran (Midtrans REST, mode uji), email SMTP, aksi publik checkout-actions.ts, components/ halaman belanja
+src/features/orders/            menu Pesanan Studio; src/features/legal/ isi halaman hukum (draf)
 src/features/ai/                Asisten AI: client.ts (satu-satunya pembaca ANTHROPIC_API_KEY), prompts/ (berversi), run.ts, limits.ts, components/ (panel Bantu AI), evals/ (set uji)
 src/features/metrics/           snapshot metrik dan followers, skor per post, Postingan
 src/features/analytics/         halaman Analitik; src/features/home/ Beranda Studio
@@ -125,3 +135,4 @@ docs/                           PRD, rencana fase, DEPLOY
 - Komponen hanya memakai token tema (utility `bg-card`, `text-h3`, `rounded-card`, `duration-fast`, …), bukan hex atau warna Tailwind bawaan; dicek `src/lib/theme/token-usage.static.test.ts`.
 - Animasi (Fase 7) hanya lewat primitif `src/components/motion/` dan utility `motion-*` di `globals.css`, tanpa library animasi. Pengunjung dengan "kurangi gerakan" di perangkatnya selalu melihat tampilan tanpa animasi, dan isi Galeri tetap lengkap tanpa JavaScript.
 - Galeri hanya menampilkan karya Terbit; harga hanya jika "Tampilkan harga" aktif. Foto unggahan diproses ulang tanpa metadata EXIF/GPS.
+- Toko (Fase 8): checkout tamu, harga dan total selalu dihitung ulang di server. Karya dipesan secara atomik saat pesanan dibuat (dua pembeli tidak bisa memesan karya yang sama), kembali Tersedia jika pembayaran kedaluwarsa atau dibatalkan, dan Terjual setelah dibayar. Kedaluwarsa dicek saat halaman dibuka (tanpa cron). Notifikasi Midtrans diverifikasi signature-nya dan dikonfirmasi ulang ke Status API. Status pesanan pembeli hanya lewat tautan bertoken acak; data pembeli hanya terlihat di Studio → Pesanan. Panduan go-live di [docs/DEPLOY.md](docs/DEPLOY.md).
