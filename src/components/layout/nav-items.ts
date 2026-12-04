@@ -10,6 +10,7 @@ import {
   ListChecks,
   NotebookPen,
   Palette,
+  ReceiptText,
   Settings,
   type LucideIcon,
 } from "lucide-react";
@@ -24,6 +25,7 @@ export const NAV_ITEMS: NavItem[] = [
   { href: routes.studio.calendar, label: "Kalender", icon: CalendarDays },
   { href: routes.studio.projects, label: "Proyek & Seri", icon: Layers },
   { href: routes.studio.artworks, label: "Karya", icon: Frame },
+  { href: routes.studio.orders, label: "Pesanan", icon: ReceiptText },
   { href: routes.studio.posts, label: "Postingan", icon: ListChecks },
   { href: routes.studio.analytics, label: "Analitik", icon: BarChart3 },
   { href: routes.studio.experiments, label: "Eksperimen", icon: FlaskConical },

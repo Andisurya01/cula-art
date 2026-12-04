@@ -36,12 +36,35 @@ export const routes = {
     appearance: `${STUDIO}/tampilan`,
     /** Route Handler Asisten AI (POST, respons NDJSON). */
     ai: `${STUDIO}/ai`,
+    /** Menu Pesanan (Fase 8). Filter di URL: `?status=perlu-diproses&dari=yyyy-MM-dd&sampai=yyyy-MM-dd` (nilai di `src/features/orders/filters.ts`). */
+    orders: `${STUDIO}/pesanan`,
+    /** Pratinjau draf halaman hukum (Fase 8), mis. `legalPreview("privasi")`; publik "belum tersedia" selama ada [ISI: …]. */
+    legalPreview: (page: string) => `${STUDIO}/hukum/${encodeURIComponent(page)}`,
+    order: (id: string) => `${STUDIO}/pesanan/${encodeURIComponent(id)}`,
+    /** Pengaturan dengan tab tertentu terbuka, mis. `settingsTab("toko")`. */
+    settingsTab: (tab: string) => `${STUDIO}/pengaturan?tab=${encodeURIComponent(tab)}`,
   },
   gallery: {
     home: "/",
     catalog: "/karya",
     artwork: (slug: string) => `/karya/${encodeURIComponent(slug)}`,
     about: "/tentang",
+    // Toko (Fase 8). Keranjang, checkout, dan status pesanan noindex + dilarang di robots.txt.
+    cart: "/keranjang",
+    checkout: "/checkout",
+    /** Status pesanan lewat token acak (tanpa login). */
+    order: (token: string) => `/pesanan/${encodeURIComponent(token)}`,
+    /** Halaman bayar tiruan (PAYMENT_MOCK=1 saja). */
+    mockPayment: (token: string) => `/pesanan/${encodeURIComponent(token)}/bayar-uji`,
+    terms: "/syarat-ketentuan",
+    privacy: "/privasi",
+    returns: "/pengembalian",
+  },
+  api: {
+    /** Notifikasi pembayaran Midtrans (POST, publik, signature diverifikasi). */
+    midtransNotification: "/api/pembayaran/midtrans",
+    /** Tombol halaman bayar tiruan (POST, hanya PAYMENT_MOCK=1). */
+    mockPayment: "/api/pembayaran/uji",
   },
   login: "/masuk",
   media: (key: string) => `/media/${key}`,
@@ -55,7 +78,12 @@ export const routePatterns = {
   post: `${STUDIO}/postingan/[id]`,
   experiment: `${STUDIO}/eksperimen/[id]`,
   galleryArtwork: "/karya/[slug]",
+  order: `${STUDIO}/pesanan/[id]`,
+  galleryOrder: "/pesanan/[token]",
 } as const;
+
+/** Path Galeri toko yang tidak boleh diindeks (robots.txt + noindex). */
+export const SHOP_PRIVATE_PATHS = ["/keranjang", "/checkout", "/pesanan"] as const;
 
 export function isStudioPath(pathname: string): boolean {
   return pathname === STUDIO || pathname.startsWith(`${STUDIO}/`);

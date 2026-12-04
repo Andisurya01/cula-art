@@ -2,6 +2,7 @@ import { Prisma } from "@prisma/client";
 import { describe, expect, it } from "vitest";
 import {
   AUTH_TABLES,
+  TRANSIENT_TABLES,
   buildJsonExport,
   EXPORT_FORMAT,
   EXPORT_FORMAT_VERSION,
@@ -17,18 +18,26 @@ describe("allowlist tabel JSON", () => {
   const models = Prisma.dmmf.datamodel.models.map((model) => model.name);
 
   it("setiap model Prisma diekspor atau tercatat sebagai tabel auth (tabel baru tidak terlewat)", () => {
-    const decided = new Set<string>([...EXPORT_TABLES, ...AUTH_TABLES]);
+    const decided = new Set<string>([...EXPORT_TABLES, ...AUTH_TABLES, ...TRANSIENT_TABLES]);
     expect(models.filter((name) => !decided.has(name))).toEqual([]);
   });
 
   it("tidak ada nama yang bukan model, ganda, atau di kedua daftar", () => {
-    expect([...EXPORT_TABLES, ...AUTH_TABLES].filter((name) => !models.includes(name))).toEqual([]);
+    expect([...EXPORT_TABLES, ...AUTH_TABLES, ...TRANSIENT_TABLES].filter((name) => !models.includes(name))).toEqual([]);
     expect(new Set(EXPORT_TABLES).size).toBe(EXPORT_TABLES.length);
     expect(EXPORT_TABLES.filter((name) => (AUTH_TABLES as readonly string[]).includes(name))).toEqual([]);
+    expect(EXPORT_TABLES.filter((name) => (TRANSIENT_TABLES as readonly string[]).includes(name))).toEqual([]);
   });
 
   it("tabel auth tepat empat tabel login", () => {
     expect([...AUTH_TABLES].sort()).toEqual(["AdminUser", "LoginAttempt", "LoginChallenge", "Session"]);
+  });
+
+  it("tabel sementara hanya catatan pembatasan laju checkout; tabel toko ikut diekspor", () => {
+    expect([...TRANSIENT_TABLES]).toEqual(["CheckoutAttempt"]);
+    for (const table of ["Order", "OrderItem", "OrderEvent", "Payment", "ShippingZone"]) {
+      expect(EXPORT_TABLES as readonly string[]).toContain(table);
+    }
   });
 
   it("tabel yang diekspor tidak punya kolom rahasia auth", () => {

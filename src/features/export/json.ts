@@ -17,6 +17,12 @@ export const AUTH_TABLES = [
   "LoginAttempt",
 ] as const satisfies readonly Prisma.ModelName[];
 
+/**
+ * Tidak diekspor: catatan teknis sementara tanpa nilai arsip (hash kelompok IP untuk pembatasan laju
+ * checkout, dibersihkan setelah 1 hari).
+ */
+export const TRANSIENT_TABLES = ["CheckoutAttempt"] as const satisfies readonly Prisma.ModelName[];
+
 /** Tabel yang diekspor, urut kira-kira mengikuti alur data (master → turunan). */
 export const EXPORT_TABLES = [
   "Setting",
@@ -43,6 +49,12 @@ export const EXPORT_TABLES = [
   "AiGuide",
   "AiRun",
   "ThemeSetting",
+  // Toko (Fase 8, S10): data pembeli ikut karena ekspor hanya untuk admin.
+  "ShippingZone",
+  "Order",
+  "OrderItem",
+  "OrderEvent",
+  "Payment",
 ] as const satisfies readonly Prisma.ModelName[];
 
 export type ExportTable = (typeof EXPORT_TABLES)[number];
@@ -65,6 +77,7 @@ export const JSON_EXPORT_NOTES = [
   "Waktu di dalam tables disimpan dalam UTC (ISO 8601); Studio menampilkannya dalam WIB (Asia/Jakarta).",
   "File foto tidak ikut. Kolom storageKey (dan avatarKey) adalah nama file di folder unggahan server; foto ada di backup server.",
   "Data akun dan login (password, 2FA, sesi, percobaan login) sengaja tidak diekspor.",
+  "Tabel Order berisi data pribadi pembeli (nama, email, WhatsApp, alamat). Simpan file ini dengan aman.",
   "File ini untuk arsip dan analisis; impor atau pulihkan dari file ini tidak tersedia.",
 ];
 

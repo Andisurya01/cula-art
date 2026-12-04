@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { isActivePath } from "@/components/layout/nav-items";
-import { isStudioPath, loginHref, routes, safeNextPath } from "./routes";
+import { isStudioPath, loginHref, routes, safeNextPath, SHOP_PRIVATE_PATHS } from "./routes";
 
 describe("routes", () => {
   it("path Studio dan Galeri", () => {
@@ -9,6 +9,19 @@ describe("routes", () => {
     expect(routes.studio.post("abc")).toBe("/studio/postingan/abc");
     expect(routes.studio.artworkPreview("x1")).toBe("/studio/karya/x1/pratinjau");
     expect(routes.gallery.artwork("kepala naga")).toBe("/karya/kepala%20naga");
+  });
+
+  it("path toko (Fase 8)", () => {
+    expect(routes.gallery.cart).toBe("/keranjang");
+    expect(routes.gallery.checkout).toBe("/checkout");
+    expect(routes.gallery.order("abc_DEF-123")).toBe("/pesanan/abc_DEF-123");
+    expect(routes.gallery.mockPayment("t")).toBe("/pesanan/t/bayar-uji");
+    expect(routes.studio.orders).toBe("/studio/pesanan");
+    expect(routes.studio.order("o1")).toBe("/studio/pesanan/o1");
+    expect(routes.api.midtransNotification).toBe("/api/pembayaran/midtrans");
+    for (const path of [routes.gallery.cart, routes.gallery.checkout, routes.gallery.order("x")]) {
+      expect(SHOP_PRIVATE_PATHS.some((p) => path === p || path.startsWith(`${p}/`))).toBe(true);
+    }
   });
 
   it("isStudioPath", () => {

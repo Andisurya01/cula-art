@@ -49,5 +49,9 @@ next-env.d.ts
 /uploads/
 /.test-uploads/
 
+# email mode uji toko (MAIL_MOCK=1) dan test
+/.mail-outbox/
+/.test-mail/
+
 # laporan set uji Asisten AI (npm run ai:eval)
 /.ai-evals/

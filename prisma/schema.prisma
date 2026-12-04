@@ -358,6 +358,9 @@ model Setting {
   city               String?
   whatsapp           String? // format 62…
   contactEmail       String?
+  // Toko (Fase 8): default nonaktif sampai pemilik menyalakannya.
+  shopEnabled        Boolean  @default(false)
+  paymentWindowMin   Int      @default(60) // batas waktu bayar (menit), sama dengan expiry Midtrans
   createdAt          DateTime @default(now())
   updatedAt          DateTime @updatedAt
 }
@@ -464,6 +467,7 @@ model Artwork {
   images        ArtworkImage[]
   contents      ArtworkContent[]
   slugRedirects ArtworkSlugRedirect[]
+  orderItems    OrderItem[]
   createdAt     DateTime              @default(now())
   updatedAt     DateTime              @updatedAt
 
@@ -564,4 +568,146 @@ model AiRun {
 
   @@index([createdAt])
   @@index([feature, model, status, createdAt])
+}
+
+// ---------------------------------------------------------------------------
+// Toko (Fase 8). Lihat docs/FASE-8.md (S1-S15) dan src/features/shop/.
+// Data pembeli hanya di Order, hanya dibaca Studio dan halaman status pesanan (lewat token).
+// ---------------------------------------------------------------------------
+
+enum OrderStatus {
+  PENDING_PAYMENT // menunggu pembayaran; karya berstatus Dipesan
+  PAID
+  PROCESSING
+  SHIPPED
+  COMPLETED
+  EXPIRED // batas waktu bayar lewat; karya kembali Tersedia
+  CANCELLED // dibatalkan sebelum dibayar; karya kembali Tersedia
+  REFUNDED // ditandai manual setelah refund di dashboard Midtrans
+}
+
+model Order {
+  id             String       @id @default(cuid())
+  /// Kode yang mudah dibaca, mis. GSK-261130-7F3K. Juga order_id di Midtrans.
+  code           String       @unique
+  /// Token acak 128 bit (base64url) untuk halaman status /pesanan/[token]; tanpa login.
+  statusToken    String       @unique
+  status         OrderStatus  @default(PENDING_PAYMENT)
+  buyerName      String
+  buyerEmail     String
+  buyerPhone     String // format 62…
+  address        String
+  province       String // kode provinsi (src/features/shop/provinces.ts)
+  city           String
+  district       String
+  postalCode     String
+  note           String?
+  // Rupiah bulat, dihitung ulang di server (S3, S11).
+  subtotalIdr    Int
+  shippingIdr    Int
+  totalIdr       Int
+  /// Snapshot nama zona ongkir saat pesanan dibuat.
+  shippingZone   String
+  /// Batas bayar (sama dengan expiry Midtrans).
+  expiresAt      DateTime
+  paidAt         DateTime?
+  shippedAt      DateTime?
+  completedAt    DateTime?
+  cancelledAt    DateTime?
+  refundedAt     DateTime?
+  courier        String?
+  trackingNumber String?
+  items          OrderItem[]
+  events         OrderEvent[]
+  payments       Payment[]
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+
+  @@index([status, createdAt])
+  @@index([createdAt])
+  @@index([status, expiresAt])
+}
+
+// Snapshot karya saat dipesan (S11): pesanan lama tidak berubah jika karya diedit atau dihapus.
+model OrderItem {
+  id        String   @id @default(cuid())
+  orderId   String
+  order     Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  artworkId String?
+  artwork   Artwork? @relation(fields: [artworkId], references: [id], onDelete: SetNull)
+  title     String
+  slug      String
+  priceIdr  Int
+  /// Salinan file cover (key sendiri), supaya foto tetap ada walau foto karya dihapus.
+  imageKey  String?
+  createdAt DateTime @default(now())
+
+  @@unique([orderId, artworkId])
+  @@index([artworkId])
+}
+
+// Linimasa pesanan: perubahan status, notifikasi pembayaran, email, catatan.
+model OrderEvent {
+  id         String       @id @default(cuid())
+  orderId    String
+  order      Order        @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  /// CREATED, STATUS, PAYMENT, EMAIL_SENT, EMAIL_FAILED, NOTE (lihat src/features/shop/events.ts).
+  type       String
+  fromStatus OrderStatus?
+  toStatus   OrderStatus?
+  /// Teks untuk Studio; tanpa data pembeli.
+  message    String
+  /// system, buyer, admin, midtrans
+  actor      String       @default("system")
+  createdAt  DateTime     @default(now())
+
+  @@index([orderId, createdAt])
+}
+
+// Transaksi di penyedia pembayaran (Midtrans Snap atau mode uji).
+model Payment {
+  id              String    @id @default(cuid())
+  orderId         String
+  order           Order     @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  /// MIDTRANS atau MOCK (PAYMENT_MOCK=1).
+  provider        String
+  /// order_id di penyedia (= Order.code).
+  providerOrderId String    @unique
+  redirectUrl     String?
+  grossAmountIdr  Int
+  /// transaction_status terakhir dari penyedia (pending, settlement, expire, …).
+  providerStatus  String?
+  paymentType     String?
+  transactionId   String?
+  /// Payload notifikasi/Status API terakhir (Midtrans tidak mengirim data kartu lengkap).
+  lastPayloadJson String?
+  /// Cek Status API terakhir; dipakai untuk membatasi sinkron dari halaman publik.
+  lastCheckedAt   DateTime?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  @@index([orderId])
+}
+
+// Ongkir tarif tetap per zona (S8). Satu provinsi hanya di satu zona (dicek aksi Pengaturan).
+model ShippingZone {
+  id        String   @id @default(cuid())
+  name      String
+  /// Kode provinsi (src/features/shop/provinces.ts).
+  provinces String[] @default([])
+  /// Tarif per pesanan, Rupiah bulat.
+  feeIdr    Int
+  isActive  Boolean  @default(true)
+  order     Int      @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+// Pembatasan laju checkout per IP (S3). key = sha256 kelompok IP; tidak diekspor, dibersihkan setelah 1 hari.
+model CheckoutAttempt {
+  id        String   @id @default(cuid())
+  key       String
+  createdAt DateTime @default(now())
+
+  @@index([key, createdAt])
 }

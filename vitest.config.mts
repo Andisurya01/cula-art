@@ -22,6 +22,18 @@ const testEnv = {
   // Per proses, supaya beberapa run test bersamaan tidak saling menghapus file.
   UPLOAD_DIR: fileURLToPath(new URL(`./.test-uploads/${process.pid}`, import.meta.url)),
   SITE_URL: "https://galeri.test",
+  // Toko (Fase 8): test tidak pernah memakai kunci Midtrans atau SMTP dari .env lokal. Pembayaran diatur
+  // per test (PAYMENT_MOCK / kunci sandbox palsu + fetch tiruan); email selalu ke folder uji per proses.
+  PAYMENT_MOCK: "",
+  MIDTRANS_SERVER_KEY: "",
+  MIDTRANS_IS_PRODUCTION: "",
+  MAIL_MOCK: "1",
+  MAIL_OUTBOX_DIR: fileURLToPath(new URL(`./.test-mail/${process.pid}`, import.meta.url)),
+  SMTP_HOST: "",
+  SMTP_USER: "",
+  SMTP_PASS: "",
+  MAIL_FROM: "Galeri Uji <toko@galeri.test>",
+  OWNER_EMAIL: "pemilik@galeri.test",
 };
 
 export default defineConfig({

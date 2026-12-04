@@ -174,6 +174,12 @@ const TABLE_QUERIES: Record<ExportTable, TableQuery> = {
   AiRun: () => db.aiRun.findMany({ orderBy: [{ createdAt: "asc" }, { id: "asc" }] }),
   // Tema tampilan (T15). Kosong = tampilan awal.
   ThemeSetting: () => db.themeSetting.findMany({ orderBy: { id: "asc" } }),
+  // Toko (Fase 8).
+  ShippingZone: () => db.shippingZone.findMany({ orderBy: [{ order: "asc" }, { id: "asc" }] }),
+  Order: () => db.order.findMany({ orderBy: [{ createdAt: "asc" }, { id: "asc" }] }),
+  OrderItem: () => db.orderItem.findMany({ orderBy: [{ orderId: "asc" }, { createdAt: "asc" }, { id: "asc" }] }),
+  OrderEvent: () => db.orderEvent.findMany({ orderBy: [{ createdAt: "asc" }, { id: "asc" }] }),
+  Payment: () => db.payment.findMany({ orderBy: [{ createdAt: "asc" }, { id: "asc" }] }),
 };
 
 /** Semua tabel data dalam satu transaksi REPEATABLE READ, supaya isinya konsisten satu sama lain. */

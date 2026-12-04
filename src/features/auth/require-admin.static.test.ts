@@ -90,12 +90,23 @@ const allSource = walk(SRC).filter((f) => /\.(ts|tsx)$/.test(f) && !/\.test\.ts$
 const USE_SERVER = /^\s*["']use server["'];?\s*$/m;
 
 describe("Inventaris Server Action dan Route Handler", () => {
-  it('"use server" hanya di actions.ts (dijaga requireAdmin) dan login-actions.ts (publik)', () => {
+  it('"use server" hanya di actions.ts (dijaga requireAdmin), login-actions.ts dan checkout-actions.ts (publik)', () => {
     const files = allSource.filter((f) => USE_SERVER.test(readFileSync(f, "utf8"))).map(rel);
     const unexpected = files.filter(
-      (f) => !f.endsWith("/actions.ts") && f !== "src/features/auth/login-actions.ts",
+      (f) =>
+        !f.endsWith("/actions.ts") &&
+        f !== "src/features/auth/login-actions.ts" &&
+        f !== "src/features/shop/checkout-actions.ts",
     );
     expect(unexpected).toEqual([]);
+  });
+
+  it("aksi publik toko hanya fungsi async yang terdaftar (tanpa requireAdmin, data Studio tidak disentuh)", () => {
+    const src = readFileSync(join(SRC, "features", "shop", "checkout-actions.ts"), "utf8");
+    expect(src.startsWith('"use server"')).toBe(true);
+    expect(src).not.toMatch(/^export (?!async function|type |interface )/m);
+    const names = [...src.matchAll(/^export async function (\w+)/gm)].map((m) => m[1]).sort();
+    expect(names).toEqual(["loadCart", "placeOrder", "refreshOrderStatus"]);
   });
 
   it('tidak ada "use server" inline di dalam fungsi/komponen', () => {
@@ -113,7 +124,13 @@ describe("Inventaris Server Action dan Route Handler", () => {
       .filter((f) => /[\\/]route\.tsx?$/.test(f) && !f.includes(`${sep}studio${sep}`))
       .map(rel)
       .sort();
-    expect(publicRoutes).toEqual(["src/app/api/health/route.ts", "src/app/media/[...key]/route.ts"]);
+    // Fase 8: notifikasi Midtrans (signature + Status API) dan tombol bayar tiruan (hanya PAYMENT_MOCK=1).
+    expect(publicRoutes).toEqual([
+      "src/app/api/health/route.ts",
+      "src/app/api/pembayaran/midtrans/route.ts",
+      "src/app/api/pembayaran/uji/route.ts",
+      "src/app/media/[...key]/route.ts",
+    ]);
   });
 
   it("Route Handler Studio hanya mengekspor handler sebagai `export async function`", () => {
