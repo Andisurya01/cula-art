@@ -13,12 +13,16 @@ import {
   getScoredPosts,
 } from "@/features/metrics/queries";
 import { getSettings } from "@/features/settings/queries";
+import { expireOverdueOrders } from "@/features/shop/payments";
+import { NEEDS_ACTION_STATUSES } from "@/features/shop/status";
 import { getSuggestionViews } from "@/features/suggestions/queries";
 import {
   followerCards,
   followerDomain,
   FOLLOWER_RANGE_DAYS,
   groupWeekItems,
+  HOME_ORDERS_LIMIT,
+  orderCounts,
   weekProgress,
 } from "./derive";
 
@@ -46,6 +50,7 @@ async function getTaskPosts(now: Date) {
  * Semua data Beranda untuk satu `now`. Tidak ada query per baris: semua dimuat sekali lalu dihitung
  * oleh fungsi murni, supaya halaman tetap < 1 detik dengan 1.000 post. Saran memakai `now` yang sama,
  * jadi `getScoredPosts` dan `getSettings` (cache per request) tidak dihitung dua kali.
+ * Pesanan (Fase 8): pesanan lewat batas bayar dikedaluwarsakan dulu (tanpa cron), baru dihitung.
  */
 export async function getHomeOverview(now: Date = new Date()) {
   const weekStart = startOfWibWeek(now);
@@ -53,8 +58,10 @@ export async function getHomeOverview(now: Date = new Date()) {
   const lastWeekStart = addWibDays(weekStart, -7);
   const staleBefore = new Date(now.getTime() - STALE_AFTER_DAYS * 86_400_000);
 
+  await expireOverdueOrders(now);
+
   const [
-    { weeklyPostTarget: target },
+    { weeklyPostTarget: target, shop },
     weekPosts,
     stageGroups,
     staleContents,
@@ -65,6 +72,9 @@ export async function getHomeOverview(now: Date = new Date()) {
     latestFollowers,
     suggestions,
     savedReviews,
+    orderStatusGroups,
+    ordersNeedingAction,
+    refundCandidates,
   ] = await Promise.all([
     getSettings(),
     db.post.findMany({
@@ -108,6 +118,24 @@ export async function getHomeOverview(now: Date = new Date()) {
       where: { weekStart: { in: [weekStart, lastWeekStart] } },
       select: { weekStart: true },
     }),
+    db.order.groupBy({ by: ["status"], _count: { _all: true } }),
+    db.order.findMany({
+      where: { status: { in: [...NEEDS_ACTION_STATUSES] } },
+      orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+      take: HOME_ORDERS_LIMIT,
+      select: { id: true, code: true, buyerName: true, totalIdr: true, status: true, createdAt: true },
+    }),
+    // Kandidat refund: batal/kedaluwarsa dengan pembayaran lunas; `orderCounts` memeriksa pembayaran terakhir.
+    db.order.findMany({
+      where: {
+        status: { in: ["EXPIRED", "CANCELLED"] },
+        payments: { some: { providerStatus: { in: ["settlement", "capture"] } } },
+      },
+      select: {
+        status: true,
+        payments: { orderBy: { createdAt: "desc" }, take: 1, select: { providerStatus: true } },
+      },
+    }),
   ]);
 
   const weekItems = groupWeekItems(weekPosts);
@@ -139,6 +167,18 @@ export async function getHomeOverview(now: Date = new Date()) {
     /** Semua saran aktif (urut prioritas, sudah tanpa yang disembunyikan); Beranda menampilkan 3 teratas. */
     suggestions,
     reviewReminder: reviewReminder(now, savedReviews.map((r) => r.weekStart)),
+    /** Kartu "Pesanan perlu diproses": jumlah per kelompok + pesanan terbaru yang perlu diproses. */
+    orders: {
+      ...orderCounts({
+        shopEnabled: shop.enabled,
+        statusCounts: orderStatusGroups.map((g) => ({ status: g.status, count: g._count._all })),
+        refundCandidates: refundCandidates.map((o) => ({
+          status: o.status,
+          providerStatus: o.payments[0]?.providerStatus ?? null,
+        })),
+      }),
+      latest: ordersNeedingAction,
+    },
   };
 }
 export type HomeOverview = Awaited<ReturnType<typeof getHomeOverview>>;

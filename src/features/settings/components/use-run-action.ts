@@ -13,12 +13,18 @@ export function useRunAction() {
 
   function run(
     action: () => Promise<ActionResult<unknown>>,
-    options: { success?: string; onOk?: () => void } = {},
+    options: {
+      success?: string;
+      onOk?: () => void;
+      /** Mis. menempel `fieldErrors` dari server ke field form (toast tetap tampil). */
+      onError?: (fieldErrors: Record<string, string[]> | undefined) => void;
+    } = {},
   ) {
     startTransition(async () => {
       const result = await callAction(() => action());
       if (!result.ok) {
         toast.error(result.error);
+        options.onError?.(result.fieldErrors);
         return;
       }
       if (options.success) toast.success(options.success);

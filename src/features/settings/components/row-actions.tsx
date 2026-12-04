@@ -30,6 +30,7 @@ export function RowActions({
   isFirst,
   isLast,
   disabled,
+  deleteDescription = "Data ini belum dipakai sehingga aman dihapus. Tindakan ini tidak bisa dibatalkan.",
   onMove,
   onEdit,
   onToggleActive,
@@ -42,6 +43,8 @@ export function RowActions({
   isFirst: boolean;
   isLast: boolean;
   disabled: boolean;
+  /** Teks dialog konfirmasi hapus. */
+  deleteDescription?: string;
   onMove: (direction: "up" | "down") => void;
   onEdit: () => void;
   onToggleActive: () => void;
@@ -111,9 +114,7 @@ export function RowActions({
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>Hapus &quot;{itemName}&quot;?</AlertDialogTitle>
-            <AlertDialogDescription>
-              Data ini belum dipakai sehingga aman dihapus. Tindakan ini tidak bisa dibatalkan.
-            </AlertDialogDescription>
+            <AlertDialogDescription>{deleteDescription}</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>Batal</AlertDialogCancel>

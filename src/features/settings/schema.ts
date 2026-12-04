@@ -2,6 +2,7 @@ import { z } from "zod";
 import { DEFAULT_SCORE_WEIGHTS, type ScoreWeights } from "@/lib/analytics/metrics";
 import { normalizeWhatsapp } from "@/features/gallery/format";
 import { parseCount, parsePercent } from "@/features/metrics/parse-count";
+import { isProvinceCode, PROVINCES, type ProvinceCode } from "@/features/shop/provinces";
 
 export const timeSchema = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Format jam HH:mm");
 
@@ -352,3 +353,104 @@ export const followerTargetInputSchema = z
   .pipe(followerTargetSchema);
 export type FollowerTargetInput = z.input<typeof followerTargetInputSchema>;
 export type FollowerTargetValues = z.output<typeof followerTargetInputSchema>;
+
+// ---------------------------------------------------------------------------
+// Toko (tab "Toko", Fase 8): toko aktif, batas waktu bayar, dan zona ongkir (S8).
+// Dipakai bersama form (zodResolver) dan aksi; hasilnya idempoten (angka/kode diterima lagi).
+// ---------------------------------------------------------------------------
+
+/** Batas waktu bayar (menit): juga expiry halaman bayar Midtrans dan lama karya berstatus Dipesan. */
+export const PAYMENT_WINDOW_LIMITS = { min: 15, max: 1440 } as const;
+
+export const shopSettingsSchema = z.object({
+  shopEnabled: z.boolean({ error: "Status toko tidak valid" }),
+  paymentWindowMin: z
+    .number({ error: "Batas waktu wajib angka (menit)" })
+    .int("Batas waktu harus menit bulat")
+    .min(PAYMENT_WINDOW_LIMITS.min, `Batas waktu minimal ${PAYMENT_WINDOW_LIMITS.min} menit`)
+    .max(PAYMENT_WINDOW_LIMITS.max, "Batas waktu maksimal 1.440 menit (24 jam)"),
+});
+export type ShopSettingsInput = z.input<typeof shopSettingsSchema>;
+export type ShopSettingsValues = z.output<typeof shopSettingsSchema>;
+
+export const ZONE_LIMITS = {
+  name: 60,
+  /** Tarif ongkir per pesanan maksimal Rp 100 juta (jauh di atas tarif wajar; cegah salah ketik). */
+  maxFeeIdr: 100_000_000,
+  maxZones: 50,
+} as const;
+
+/**
+ * Tarif dari input bebas: `25000`, `"25000"`, `"25.000"`, `"Rp 25.000"`, `"Rp25.000,00"` → 25000.
+ * Null jika bukan Rupiah bulat (desimal, huruf, minus, titik ribuan tidak beraturan).
+ */
+export function parseRupiahInput(value: string | number): number | null {
+  if (typeof value === "number") return Number.isSafeInteger(value) ? value : null;
+  const cleaned = value.trim().replace(/^rp\.?\s*/i, "").replace(/\s/g, "");
+  const match = /^(\d{1,3}(?:\.\d{3})+|\d+)(?:,0{1,2})?$/.exec(cleaned);
+  if (!match) return null;
+  const parsed = Number(match[1].replace(/\./g, ""));
+  return Number.isSafeInteger(parsed) ? parsed : null;
+}
+
+const PROVINCE_ORDER = new Map<string, number>(PROVINCES.map((p, index) => [p.code, index]));
+
+/** Kode provinsi unik, urut seperti daftar `PROVINCES` (barat ke timur). Kode tak dikenal dibuang. */
+export function sortProvinceCodes(codes: readonly string[]): ProvinceCode[] {
+  return [...new Set(codes)]
+    .filter((code): code is ProvinceCode => PROVINCE_ORDER.has(code))
+    .sort((a, b) => PROVINCE_ORDER.get(a)! - PROVINCE_ORDER.get(b)!);
+}
+
+const zoneFeeSchema = z
+  .union([z.string(), z.number()], { error: "Tarif wajib diisi (0 = gratis ongkir)" })
+  .transform((value, ctx) => {
+    if (typeof value === "string" && value.trim() === "") {
+      ctx.addIssue({ code: "custom", message: "Tarif wajib diisi (0 = gratis ongkir)" });
+      return z.NEVER;
+    }
+    const parsed = parseRupiahInput(value);
+    if (parsed === null) {
+      ctx.addIssue({ code: "custom", message: "Isi tarif Rupiah bulat, mis. 25.000" });
+      return z.NEVER;
+    }
+    return parsed;
+  })
+  .pipe(
+    z
+      .number()
+      .min(0, "Tarif tidak boleh negatif")
+      .max(ZONE_LIMITS.maxFeeIdr, "Tarif maksimal Rp 100.000.000"),
+  );
+
+/** Input `string[]` (nilai form dan data tersimpan), hasil kode unik yang dikenal dan terurut. */
+const zoneProvincesSchema = z
+  .array(z.string(), { error: "Pilih provinsi" })
+  .refine((codes) => codes.every(isProvinceCode), "Provinsi tidak dikenal")
+  .transform((codes) => sortProvinceCodes(codes))
+  .refine((codes) => codes.length > 0, "Pilih minimal satu provinsi");
+
+export const shippingZoneInputSchema = z.object({
+  name: z
+    .string({ error: "Nama zona wajib diisi" })
+    .transform(singleLine)
+    .pipe(
+      z
+        .string()
+        .min(1, "Nama zona wajib diisi")
+        .max(ZONE_LIMITS.name, `Nama zona maksimal ${ZONE_LIMITS.name} karakter`),
+    ),
+  feeIdr: zoneFeeSchema,
+  provinces: zoneProvincesSchema,
+  isActive: z.boolean({ error: "Status zona tidak valid" }),
+});
+export type ShippingZoneFormInput = z.input<typeof shippingZoneInputSchema>;
+export type ShippingZoneValues = z.output<typeof shippingZoneInputSchema>;
+
+export const updateShippingZoneSchema = shippingZoneInputSchema.extend({ id: idSchema });
+
+export const shippingZoneActiveSchema = z.object({ id: idSchema, isActive: z.boolean() });
+
+export const moveShippingZoneSchema = z.object({ id: idSchema, direction: z.enum(["up", "down"]) });
+
+export const deleteShippingZoneSchema = z.object({ id: idSchema });

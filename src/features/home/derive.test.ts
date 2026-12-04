@@ -6,6 +6,7 @@ import {
   followerDomain,
   groupWeekItems,
   HOME_SUGGESTION_LIMIT,
+  orderCounts,
   orderedPlatforms,
   platformList,
   reviewReminderView,
@@ -220,5 +221,61 @@ describe("reviewReminderView (E8)", () => {
       actionLabel: "Isi review minggu lalu",
       href: "/studio/review?minggu=2026-10-26",
     });
+  });
+});
+
+describe("orderCounts (kartu Pesanan perlu diproses)", () => {
+  it("toko nonaktif dan belum ada pesanan: kartu tidak tampil, semua 0", () => {
+    expect(orderCounts({ shopEnabled: false, statusCounts: [], refundCandidates: [] })).toEqual({
+      visible: false,
+      shopEnabled: false,
+      needsAction: 0,
+      pendingPayment: 0,
+      needsRefund: 0,
+    });
+  });
+
+  it("toko aktif tanpa pesanan: kartu tampil", () => {
+    expect(orderCounts({ shopEnabled: true, statusCounts: [], refundCandidates: [] }).visible).toBe(true);
+  });
+
+  it("toko nonaktif tapi ada pesanan lama (status apa pun): kartu tetap tampil", () => {
+    const counts = orderCounts({
+      shopEnabled: false,
+      statusCounts: [{ status: "COMPLETED", count: 2 }],
+      refundCandidates: [],
+    });
+    expect(counts.visible).toBe(true);
+    expect(counts.needsAction).toBe(0);
+  });
+
+  it("perlu diproses = Dibayar + Diproses; menunggu bayar terpisah; status lain tidak ikut", () => {
+    const counts = orderCounts({
+      shopEnabled: true,
+      statusCounts: [
+        { status: "PAID", count: 2 },
+        { status: "PROCESSING", count: 1 },
+        { status: "PENDING_PAYMENT", count: 4 },
+        { status: "SHIPPED", count: 5 },
+        { status: "EXPIRED", count: 3 },
+      ],
+      refundCandidates: [],
+    });
+    expect(counts).toMatchObject({ needsAction: 3, pendingPayment: 4, needsRefund: 0 });
+  });
+
+  it("perlu refund: batal/kedaluwarsa dengan pembayaran terakhir lunas (settlement/capture) saja", () => {
+    const counts = orderCounts({
+      shopEnabled: true,
+      statusCounts: [],
+      refundCandidates: [
+        { status: "CANCELLED", providerStatus: "settlement" },
+        { status: "EXPIRED", providerStatus: "capture" },
+        { status: "EXPIRED", providerStatus: "expire" },
+        { status: "CANCELLED", providerStatus: null },
+        { status: "REFUNDED", providerStatus: "settlement" },
+      ],
+    });
+    expect(counts.needsRefund).toBe(2);
   });
 });

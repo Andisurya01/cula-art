@@ -2,6 +2,11 @@ import "server-only";
 import { cache } from "react";
 import { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
+import { routes } from "@/lib/routes";
+import { absoluteUrl } from "@/lib/site";
+import { getLegalReadiness } from "@/features/legal/queries";
+import { paymentConfigStatus } from "@/features/shop/config";
+import { mailStatus } from "@/features/shop/email/mailer";
 import {
   DEFAULT_POSTING_SLOTS,
   parseFollowerTarget,
@@ -58,6 +63,11 @@ export const getSettings = cache(async () => {
       contactEmail: row.contactEmail,
       igHandle: row.igHandle,
       tiktokHandle: row.tiktokHandle,
+    },
+    /** Toko (Fase 8, tab "Toko"): aktif/nonaktif dan batas waktu bayar (menit). */
+    shop: {
+      enabled: row.shopEnabled,
+      paymentWindowMin: row.paymentWindowMin,
     },
   };
 });
@@ -127,3 +137,32 @@ export async function getSettingsPageData() {
 export type SettingsPageData = Awaited<ReturnType<typeof getSettingsPageData>>;
 export type PillarRow = SettingsPageData["pillars"][number];
 export type SimpleListRow = SettingsPageData["formats"][number];
+
+/**
+ * Data tab "Toko": pengaturan toko, kesiapan halaman hukum (syarat menyalakan toko), semua zona ongkir
+ * (termasuk nonaktif, urut seperti checkout), dan status konfigurasi pembayaran/email dari environment.
+ * Hanya status siap/belum + alasan: nilai kunci dan SMTP tidak pernah ikut.
+ */
+export async function getShopSettingsPageData() {
+  const [settings, zones, legal] = await Promise.all([
+    getSettings(),
+    db.shippingZone.findMany({
+      orderBy: [{ order: "asc" }, { id: "asc" }],
+      select: { id: true, name: true, provinces: true, feeIdr: true, isActive: true },
+    }),
+    getLegalReadiness(),
+  ]);
+  return {
+    enabled: settings.shop.enabled,
+    paymentWindowMin: settings.shop.paymentWindowMin,
+    /** Per halaman hukum: label, jumlah penanda `[ISI: …]`, pratinjau Studio, dan halaman publik. */
+    legal,
+    zones,
+    payment: paymentConfigStatus(),
+    mail: mailStatus(),
+    /** Diisi di dashboard Midtrans (Payment Notification URL). */
+    notificationUrl: absoluteUrl(routes.api.midtransNotification),
+  };
+}
+export type ShopSettingsPageData = Awaited<ReturnType<typeof getShopSettingsPageData>>;
+export type ShippingZoneRow = ShopSettingsPageData["zones"][number];

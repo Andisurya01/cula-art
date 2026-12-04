@@ -5,7 +5,9 @@ import { AccountSecurity } from "@/features/auth/components/account-security";
 import type { AccountSecurity as AccountSecurityData } from "@/features/auth/queries";
 import type { AiSettingsPageData } from "@/features/ai/queries";
 import { ExportTab } from "@/features/export/components/export-tab";
-import type { SettingsPageData } from "../queries";
+import { routes } from "@/lib/routes";
+import type { SettingsPageData, ShopSettingsPageData } from "../queries";
+import { DEFAULT_SETTINGS_TAB, type SettingsTab } from "../utils";
 import { AiGuideTab } from "./ai-guide/ai-guide-tab";
 import { FollowerTargetCard } from "./follower-target-card";
 import { GeneralSettingsCard } from "./general-settings-card";
@@ -14,22 +16,36 @@ import { PostingSlotsCard } from "./posting-slots-card";
 import { ProfilePhotoCard } from "./profile-photo-card";
 import { PublicProfileForm } from "./public-profile-form";
 import { ScoreWeightsCard } from "./score-weights-card";
+import { ShopTab } from "./shop/shop-tab";
 import { SimpleListCard } from "./simple-list-card";
 
-/** Pengaturan dibagi per tab (pil); daftar tab bisa digeser horizontal di HP. */
+/**
+ * Pengaturan dibagi per tab (pil); daftar tab bisa digeser horizontal di HP. Tab awal dari `?tab=`
+ * (`routes.studio.settingsTab`); ganti tab memperbarui URL tanpa request (muat ulang / bagikan tetap di
+ * tab yang sama).
+ */
 export function SettingsTabs({
   data,
   ai,
   account,
+  shop,
+  initialTab,
 }: {
   data: SettingsPageData;
   ai: AiSettingsPageData;
   account: AccountSecurityData;
+  shop: ShopSettingsPageData;
+  initialTab: SettingsTab;
 }) {
   const { settings } = data;
 
+  function syncUrl(tab: string) {
+    const href = tab === DEFAULT_SETTINGS_TAB ? routes.studio.settings : routes.studio.settingsTab(tab);
+    window.history.replaceState(null, "", href);
+  }
+
   return (
-    <Tabs defaultValue="pilar" className="gap-4">
+    <Tabs defaultValue={initialTab} onValueChange={syncUrl} className="gap-4">
       {/* HP: satu baris pil yang bisa digeser (tanpa overflow halaman); desktop: pil membungkus ke baris baru. */}
       <div className="-mx-4 -my-1 overflow-x-auto px-4 py-1 md:mx-0 md:overflow-visible md:px-0">
         <TabsList variant="pill" aria-label="Bagian pengaturan" className="w-max flex-nowrap md:w-full md:flex-wrap">
@@ -39,6 +55,7 @@ export function SettingsTabs({
           <TabsTrigger value="jadwal">Jadwal</TabsTrigger>
           <TabsTrigger value="skor">Skor</TabsTrigger>
           <TabsTrigger value="profil">Profil publik</TabsTrigger>
+          <TabsTrigger value="toko">Toko</TabsTrigger>
           <TabsTrigger value="ai">Panduan AI</TabsTrigger>
           <TabsTrigger value="keamanan">Akun & keamanan</TabsTrigger>
           <TabsTrigger value="ekspor">Ekspor</TabsTrigger>
@@ -90,6 +107,10 @@ export function SettingsTabs({
       <TabsContent value="profil" className="grid max-w-3xl gap-4">
         <ProfilePhotoCard avatarKey={settings.profile.avatarKey} />
         <PublicProfileForm profile={settings.profile} />
+      </TabsContent>
+
+      <TabsContent value="toko" className="grid max-w-3xl gap-4">
+        <ShopTab data={shop} />
       </TabsContent>
 
       <TabsContent value="ai" className="grid max-w-3xl gap-4">

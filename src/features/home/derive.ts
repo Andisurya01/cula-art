@@ -1,7 +1,7 @@
 // Fungsi murni Beranda: menyiapkan daftar, progres, dan data grafik dari hasil query.
 // Tanpa Prisma/React/Next, jadi bisa diuji tanpa database.
 
-import type { Platform } from "@prisma/client";
+import type { OrderStatus, Platform } from "@prisma/client";
 import { MIN_GROUP_POSTS } from "@/lib/analytics/grouping";
 import { followerSeries, followersGained, rangeStart, type FollowerPoint } from "@/lib/analytics/kpi";
 import type { ReviewReminder } from "@/lib/analytics/review";
@@ -18,6 +18,8 @@ import {
 } from "@/lib/date";
 import { CONTENT_STAGE_LABELS, PLATFORMS, PLATFORM_LABELS } from "@/lib/labels";
 import { routes } from "@/lib/routes";
+import { needsRefundAttention } from "@/features/shop/rules";
+import { NEEDS_ACTION_STATUSES } from "@/features/shop/status";
 
 export type WeekPost = {
   platform: Platform;
@@ -195,5 +197,43 @@ export function reviewReminderView(reminder: ReviewReminder): ReviewReminderView
     description: `Minggu ${week} belum di-review. Ringkasannya sudah siap; tinggal isi refleksi dan fokus minggu ini.`,
     actionLabel: "Isi review minggu lalu",
     href,
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Kartu "Pesanan perlu diproses" (Fase 8)
+// ---------------------------------------------------------------------------
+
+/** Pesanan terbaru yang perlu diproses di kartu Beranda; sisanya lewat tautan ke Pesanan. */
+export const HOME_ORDERS_LIMIT = 4;
+
+export type OrderCounts = {
+  /** Tampilkan kartu: toko aktif, atau sudah pernah ada pesanan (toko yang dimatikan tetap terpantau). */
+  visible: boolean;
+  shopEnabled: boolean;
+  /** Dibayar + diproses: belum dikirim. */
+  needsAction: number;
+  pendingPayment: number;
+  /** Dibatalkan/kedaluwarsa padahal pembayaran terakhir lunas: dana dikembalikan manual di Midtrans. */
+  needsRefund: number;
+};
+
+/** Hitungan kartu pesanan dari jumlah per status dan kandidat refund (sudah difilter longgar oleh query). */
+export function orderCounts(input: {
+  shopEnabled: boolean;
+  statusCounts: readonly { status: OrderStatus; count: number }[];
+  refundCandidates: readonly { status: OrderStatus; providerStatus: string | null }[];
+}): OrderCounts {
+  const countOf = (statuses: readonly OrderStatus[]) =>
+    input.statusCounts.reduce((sum, row) => (statuses.includes(row.status) ? sum + row.count : sum), 0);
+  const total = input.statusCounts.reduce((sum, row) => sum + row.count, 0);
+  return {
+    visible: input.shopEnabled || total > 0,
+    shopEnabled: input.shopEnabled,
+    needsAction: countOf(NEEDS_ACTION_STATUSES),
+    pendingPayment: countOf(["PENDING_PAYMENT"]),
+    needsRefund: input.refundCandidates.filter((order) =>
+      needsRefundAttention(order.status, order.providerStatus),
+    ).length,
   };
 }

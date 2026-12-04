@@ -8,26 +8,43 @@ import { routePatterns, routes } from "@/lib/routes";
 import { deleteFilesQuietly } from "@/lib/storage";
 import { requireAdmin } from "@/features/auth/dal";
 import { revalidateGallery } from "@/features/gallery/revalidate";
+import { getLegalReadiness, legalPagesReady } from "@/features/legal/queries";
+import { pendingLegalPlaceholders } from "@/features/legal/readiness";
+import { revalidateShop } from "@/features/shop/revalidate";
 import { replaceAvatarKey } from "./profile-photo";
 import { SETTING_ID, settingCreateData } from "./queries";
 import {
   createSimpleItemSchema,
   deleteItemSchema,
+  deleteShippingZoneSchema,
   followerTargetInputSchema,
   generalSettingsSchema,
   moveItemSchema,
+  moveShippingZoneSchema,
   pillarInputSchema,
   postingSlotsInputSchema,
   publicProfileSchema,
   renameSimpleItemSchema,
   scoreWeightsInputSchema,
   setActiveSchema,
+  shippingZoneActiveSchema,
+  shippingZoneInputSchema,
+  shopSettingsSchema,
   sortSlots,
   updatePillarSchema,
+  updateShippingZoneSchema,
+  ZONE_LIMITS,
   type MasterKind,
   type SimpleListKind,
 } from "./schema";
-import { moveId } from "./utils";
+import {
+  legalNotReadyMessage,
+  moveId,
+  NEW_ZONE_ID,
+  zoneConflictMessage,
+  zoneConflicts,
+  type ZoneLike,
+} from "./utils";
 
 type Tx = Prisma.TransactionClient;
 
@@ -390,11 +407,22 @@ export async function updateGeneralSettings(input: unknown): Promise<ActionResul
   return ok();
 }
 
+const PROFILE_LEGAL_LOCKED =
+  "Toko sedang aktif, dan halaman hukum memakai kota serta kontak dari profil ini. Mengosongkannya membuat halaman hukum kembali belum lengkap. Isi lagi, atau matikan toko dulu di tab Toko.";
+
 /** Profil publik Galeri: nama situs, tagline, bio, cerita Tentang, kontak, handle sosial. */
 export async function updatePublicProfile(input: unknown): Promise<ActionResult> {
   await requireAdmin();
   const parsed = publicProfileSchema.safeParse(input);
   if (!parsed.success) return fromZodError(parsed.error);
+
+  // Keputusan 3 Des 2026: toko hanya aktif jika halaman hukum lengkap. Kota/kontak dipakai di halaman
+  // hukum, jadi selama toko aktif profil tidak boleh membuatnya kembali berisi penanda [ISI: …].
+  const current = await db.setting.findUnique({ where: { id: SETTING_ID }, select: { shopEnabled: true } });
+  if (current?.shopEnabled) {
+    const before = await legalPagesReady();
+    if (before && pendingLegalPlaceholders(parsed.data) > 0) return fail(PROFILE_LEGAL_LOCKED);
+  }
 
   await db.setting.upsert({
     where: { id: SETTING_ID },
@@ -459,5 +487,183 @@ export async function updateFollowerTarget(input: unknown): Promise<ActionResult
     create: { ...settingCreateData(), followerTargetJson },
   });
   revalidateSettingRow();
+  return ok();
+}
+
+// ---------------------------------------------------------------------------
+// Toko (tab "Toko", Fase 8): toko aktif, batas waktu bayar, zona ongkir (S8).
+// Hanya pengaturan; tidak pernah mengubah pesanan. Pesanan menyimpan nama zona sebagai snapshot,
+// jadi zona aman diubah atau dihapus.
+// ---------------------------------------------------------------------------
+
+/** Toko aktif, batas bayar, dan zona dibaca Galeri (tombol Beli, checkout) dan Beranda. */
+function revalidateShopSettings() {
+  revalidatePath(routes.studio.settings);
+  revalidateShop();
+}
+
+/** Gagal dengan pesan yang juga ditempel ke satu field form. */
+function fieldFail(field: string, error: string): ActionResult<never> {
+  return { ok: false, error, fieldErrors: { [field]: [error] } };
+}
+
+const ZONE_NOT_FOUND = "Zona tidak ditemukan. Muat ulang halaman.";
+
+/**
+ * Kunci tabel zona sampai transaksi selesai: dua simpan bersamaan (dua tab, klik ganda) tidak bisa
+ * sama-sama lolos cek provinsi ganda. Pembacaan biasa (checkout) tidak tertahan.
+ */
+async function lockShippingZones(tx: Tx) {
+  await tx.$executeRaw`LOCK TABLE "ShippingZone" IN SHARE ROW EXCLUSIVE MODE`;
+}
+
+/** Nama zona unik (tanpa beda huruf besar/kecil) dan provinsi tidak bentrok dengan zona aktif lain. */
+async function validateZone(tx: Tx, candidate: ZoneLike): Promise<ActionResult<never> | null> {
+  const zones = await tx.shippingZone.findMany({
+    select: { id: true, name: true, provinces: true, isActive: true },
+  });
+  const name = candidate.name.toLocaleLowerCase("id-ID");
+  if (zones.some((zone) => zone.id !== candidate.id && zone.name.toLocaleLowerCase("id-ID") === name)) {
+    return fieldFail("name", `Zona "${candidate.name}" sudah ada. Pakai nama lain.`);
+  }
+  const conflicts = zoneConflicts(zones, candidate);
+  return conflicts.length > 0 ? fieldFail("provinces", zoneConflictMessage(conflicts)) : null;
+}
+
+/**
+ * Toko aktif/nonaktif dan batas waktu bayar. Boleh dinyalakan walau pembayaran/email belum siap (diberi
+ * peringatan), tetapi TIDAK selama halaman hukum masih berisi penanda `[ISI: …]` (keputusan 3 Des 2026).
+ * Mematikan toko, atau menyimpan batas bayar saat toko sudah aktif, selalu boleh.
+ */
+export async function updateShopSettings(input: unknown): Promise<ActionResult> {
+  await requireAdmin();
+  const parsed = shopSettingsSchema.safeParse(input);
+  if (!parsed.success) return fromZodError(parsed.error);
+
+  if (parsed.data.shopEnabled) {
+    const current = await db.setting.findUnique({ where: { id: SETTING_ID }, select: { shopEnabled: true } });
+    if (!current?.shopEnabled && !(await legalPagesReady())) {
+      return fieldFail("shopEnabled", legalNotReadyMessage(await getLegalReadiness()));
+    }
+  }
+
+  await db.setting.upsert({
+    where: { id: SETTING_ID },
+    update: parsed.data,
+    create: { ...settingCreateData(), ...parsed.data },
+  });
+  revalidateShopSettings();
+  return ok();
+}
+
+export async function createShippingZone(input: unknown): Promise<ActionResult<{ id: string }>> {
+  await requireAdmin();
+  const parsed = shippingZoneInputSchema.safeParse(input);
+  if (!parsed.success) return fromZodError(parsed.error);
+  const values = parsed.data;
+
+  const result = await db.$transaction(async (tx): Promise<ActionResult<{ id: string }>> => {
+    await lockShippingZones(tx);
+    if ((await tx.shippingZone.count()) >= ZONE_LIMITS.maxZones) {
+      return fail(`Maksimal ${ZONE_LIMITS.maxZones} zona. Hapus zona yang tidak dipakai.`);
+    }
+    const invalid = await validateZone(tx, { id: NEW_ZONE_ID, ...values });
+    if (invalid) return invalid;
+    const last = await tx.shippingZone.aggregate({ _max: { order: true } });
+    const zone = await tx.shippingZone.create({
+      data: { ...values, order: (last._max.order ?? -1) + 1 },
+      select: { id: true },
+    });
+    return ok({ id: zone.id });
+  });
+  if (result.ok) revalidateShopSettings();
+  return result;
+}
+
+export async function updateShippingZone(input: unknown): Promise<ActionResult> {
+  await requireAdmin();
+  const parsed = updateShippingZoneSchema.safeParse(input);
+  if (!parsed.success) return fromZodError(parsed.error);
+  const { id, ...values } = parsed.data;
+
+  const result = await db.$transaction(async (tx): Promise<ActionResult> => {
+    await lockShippingZones(tx);
+    const existing = await tx.shippingZone.findUnique({ where: { id }, select: { id: true } });
+    if (!existing) return fail(ZONE_NOT_FOUND);
+    const invalid = await validateZone(tx, { id, ...values });
+    if (invalid) return invalid;
+    await tx.shippingZone.update({ where: { id }, data: values });
+    return ok();
+  });
+  if (result.ok) revalidateShopSettings();
+  return result;
+}
+
+/** Aktifkan/nonaktifkan dari menu baris; mengaktifkan dicek bentrok provinsi seperti simpan biasa. */
+export async function setShippingZoneActive(input: unknown): Promise<ActionResult> {
+  await requireAdmin();
+  const parsed = shippingZoneActiveSchema.safeParse(input);
+  if (!parsed.success) return fromZodError(parsed.error);
+  const { id, isActive } = parsed.data;
+
+  const result = await db.$transaction(async (tx): Promise<ActionResult> => {
+    await lockShippingZones(tx);
+    const zone = await tx.shippingZone.findUnique({
+      where: { id },
+      select: { id: true, name: true, provinces: true },
+    });
+    if (!zone) return fail(ZONE_NOT_FOUND);
+    if (isActive) {
+      const conflicts = zoneConflicts(
+        await tx.shippingZone.findMany({ select: { id: true, name: true, provinces: true, isActive: true } }),
+        { ...zone, isActive: true },
+      );
+      if (conflicts.length > 0) return fail(zoneConflictMessage(conflicts));
+    }
+    await tx.shippingZone.update({ where: { id }, data: { isActive } });
+    return ok();
+  });
+  if (result.ok) revalidateShopSettings();
+  return result;
+}
+
+/** Urutan zona (Pengaturan dan pilihan checkout). Tanpa perubahan jika sudah di ujung. */
+export async function moveShippingZone(input: unknown): Promise<ActionResult> {
+  await requireAdmin();
+  const parsed = moveShippingZoneSchema.safeParse(input);
+  if (!parsed.success) return fromZodError(parsed.error);
+  const { id, direction } = parsed.data;
+
+  const moved = await db.$transaction(async (tx) => {
+    await lockShippingZones(tx);
+    const rows = await tx.shippingZone.findMany({
+      orderBy: [{ order: "asc" }, { id: "asc" }],
+      select: { id: true },
+    });
+    const next = moveId(
+      rows.map((row) => row.id),
+      id,
+      direction,
+    );
+    if (!next) return false;
+    // Normalisasi: order = posisi.
+    for (const [index, zoneId] of next.entries()) {
+      await tx.shippingZone.update({ where: { id: zoneId }, data: { order: index } });
+    }
+    return true;
+  });
+  if (moved) revalidateShopSettings();
+  return ok();
+}
+
+/** Hapus zona. Pesanan lama tetap menyimpan nama zonanya (snapshot), jadi tidak ada yang rusak. */
+export async function deleteShippingZone(input: unknown): Promise<ActionResult> {
+  await requireAdmin();
+  const parsed = deleteShippingZoneSchema.safeParse(input);
+  if (!parsed.success) return fromZodError(parsed.error);
+
+  const { count } = await db.shippingZone.deleteMany({ where: { id: parsed.data.id } });
+  if (count === 0) return fail("Zona sudah terhapus. Muat ulang halaman.");
+  revalidateShopSettings();
   return ok();
 }
