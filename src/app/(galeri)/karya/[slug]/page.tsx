@@ -79,6 +79,8 @@ export default async function ArtworkPage({ params }: Props) {
           url,
           imageUrls: artwork.images.map((image) => absoluteUrl(image.src)),
           creator: { name: profile.siteName, url: absoluteUrl(routes.gallery.about) },
+          // Karya yang bisa dibeli (S1/S14) ikut bertipe Product + Offer; penjualnya nama situs.
+          seller: { name: profile.siteName },
         })}
       />
       <ArtworkDetailView artwork={artwork} profile={profile} url={url} related={related} />

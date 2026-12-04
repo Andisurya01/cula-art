@@ -21,6 +21,7 @@ import type { GalleryArtworkCard, GalleryArtworkDetail, GalleryProcessLink, Gall
 import { artworkMeta, formatDimensions, inquiryLink, paragraphs, priceLabel } from "../format";
 import { ArtworkCard, CARD_SIZES } from "./artwork-card";
 import { AvailabilityBadge } from "./availability-badge";
+import { BuyActions } from "./buy-actions";
 import { CopyLinkButton } from "./copy-link-button";
 import { numberSections } from "./home/home-data";
 import { InstagramIcon, TikTokIcon } from "./layout/social-icons";
@@ -204,6 +205,10 @@ export function ArtworkDetailView({ artwork, profile, url, related, preview = fa
  * Kartu info gaya "Proof of life" (referensi Galeri): thumbnail bulat, harga atau status, meta,
  * pil "↗ Tanya karya ini" (WhatsApp, cadangan email; disembunyikan jika keduanya kosong) + pil
  * "Bagikan" (salin tautan), baris kanal kontak + ketersediaan, dan catatan kecil.
+ * Fase 8 (S1): karya `buyable` mendapat "↗ Beli" (pil utama) + "Tambah ke keranjang" di atasnya;
+ * "Tanya karya ini" dan "Bagikan" turun menjadi pil bergaris (pilihan sekunder). Karya yang tidak bisa
+ * dibeli tampil seperti sebelumnya. Di pratinjau Studio `buyable` selalu false (lihat
+ * `getArtworkPreview`); jika suatu saat true, tombolnya nonaktif.
  */
 function InfoCard({
   artwork,
@@ -223,6 +228,8 @@ function InfoCard({
   const showInquiry = preview || inquiry !== null;
   const ChannelIcon = inquiry?.kind === "email" ? Mail : MessageCircle;
   const note = preview ? (inquiry ? copy.previewDisabled : copy.previewNoContact) : inquiry ? copy.inquiryNote : null;
+  const buyable = artwork.buyable;
+  const secondaryVariant = buyable ? "outline" : undefined;
 
   return (
     <section
@@ -248,21 +255,23 @@ function InfoCard({
         </div>
       </div>
 
+      {buyable && <BuyActions slug={artwork.slug} title={artwork.title} disabled={preview} />}
+
       <div className={cn("grid gap-2", showInquiry && "sm:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]")}>
         {preview ? (
-          <Button type="button" size="lg" arrow="start" disabled>
+          <Button type="button" size="lg" arrow="start" variant={secondaryVariant} disabled>
             {galleryCopy.inquiry.button}
           </Button>
         ) : (
           inquiry && (
-            <Button asChild size="lg" arrow="start">
+            <Button asChild size="lg" arrow="start" variant={secondaryVariant}>
               <a href={inquiry.href} {...(inquiry.kind === "whatsapp" ? { target: "_blank", rel: "noopener noreferrer" } : {})}>
                 {galleryCopy.inquiry.button}
               </a>
             </Button>
           )
         )}
-        <CopyLinkButton url={url} disabled={preview} />
+        <CopyLinkButton url={url} disabled={preview} variant={buyable ? "outline" : "secondary"} />
       </div>
 
       <div className="flex min-h-11 flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-card-nested bg-muted px-4 py-2">

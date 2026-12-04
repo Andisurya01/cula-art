@@ -3,8 +3,20 @@ import type { GalleryProfile } from "../../dto";
 import { GalleryFooter } from "./gallery-footer";
 import { GalleryHeader } from "./gallery-header";
 
-/** Kerangka Galeri: header, isi, footer. Dipakai layout (galeri) dan 404 global. */
-export function GalleryShell({ profile, children }: { profile: GalleryProfile; children: React.ReactNode }) {
+/**
+ * Kerangka Galeri: header, isi, footer. Dipakai layout (galeri) dan 404 global.
+ * `shopEnabled` (Fase 8, dari `getGalleryShop()`): ikon keranjang di header dan tautan halaman hukum di
+ * footer. Tanpa prop = toko dianggap nonaktif.
+ */
+export function GalleryShell({
+  profile,
+  shopEnabled = false,
+  children,
+}: {
+  profile: GalleryProfile;
+  shopEnabled?: boolean;
+  children: React.ReactNode;
+}) {
   return (
     <div className="flex min-h-svh flex-col">
       <a
@@ -13,11 +25,11 @@ export function GalleryShell({ profile, children }: { profile: GalleryProfile; c
       >
         {galleryCopy.nav.skipToContent}
       </a>
-      <GalleryHeader profile={profile} />
+      <GalleryHeader profile={profile} shopEnabled={shopEnabled} />
       <main id="konten" className="flex-1">
         {children}
       </main>
-      <GalleryFooter profile={profile} />
+      <GalleryFooter profile={profile} shopEnabled={shopEnabled} />
     </div>
   );
 }

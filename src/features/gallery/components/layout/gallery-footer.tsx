@@ -42,9 +42,18 @@ function FooterColumn({ title, children }: { title: string; children: React.Reac
  * Fase 7: judul ajakan muncul per baris dan wordmark tersingkap naik saat di-scroll (`RevealLines`:
  * jendela pemotong lebih besar dari kotak baris, jadi huruf tidak terpotong setelah muncul; tanpa
  * JS / Mati / kurangi gerakan langsung diam di tempat).
+ * Fase 8: kolom "Informasi" (Syarat & Ketentuan, Kebijakan Privasi, Pengembalian) hanya saat toko
+ * aktif, karena halaman hukum masih draf sampai pemilik mengisinya.
  */
-export function GalleryFooter({ profile }: { profile: GalleryProfile }) {
+export function GalleryFooter({ profile, shopEnabled = false }: { profile: GalleryProfile; shopEnabled?: boolean }) {
   const wa = normalizeWhatsapp(profile.whatsapp);
+  const legal = shopEnabled
+    ? [
+        { href: routes.gallery.terms, label: copy.terms },
+        { href: routes.gallery.privacy, label: copy.privacy },
+        { href: routes.gallery.returns, label: copy.returns },
+      ]
+    : [];
   const year = new Date().getFullYear();
   const social = [
     { href: profile.instagramUrl, label: galleryCopy.social.instagram },
@@ -111,6 +120,18 @@ export function GalleryFooter({ profile }: { profile: GalleryProfile }) {
                       {s.label}
                       <ArrowUpRight className="size-3.5" aria-hidden="true" />
                     </a>
+                  </li>
+                ))}
+              </FooterColumn>
+            )}
+
+            {legal.length > 0 && (
+              <FooterColumn title={copy.legal}>
+                {legal.map((item) => (
+                  <li key={item.href}>
+                    <Link href={item.href} className={linkClass}>
+                      {item.label}
+                    </Link>
                   </li>
                 ))}
               </FooterColumn>

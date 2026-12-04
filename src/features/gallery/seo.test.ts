@@ -21,6 +21,7 @@ const base: GalleryArtworkDetail = {
   processLinks: [],
   publishedAt: new Date("2026-10-01T03:00:00Z"),
   updatedAt: new Date("2026-10-02T03:00:00Z"),
+  buyable: false,
 };
 
 describe("JSON-LD VisualArtwork", () => {
@@ -64,6 +65,70 @@ describe("JSON-LD VisualArtwork", () => {
       expect(parsed).not.toHaveProperty(key);
     }
     expect(parsed.creator).toEqual({ "@type": "Person", name: "A" });
+  });
+
+  it("karya bisa dibeli → satu entitas VisualArtwork + Product dengan Offer IDR", () => {
+    const data = artworkJsonLd({
+      artwork: { ...base, priceIdr: 1_500_000, buyable: true },
+      url: "https://galeri.test/karya/kepala-naga",
+      imageUrls: ["https://galeri.test/media/a.webp"],
+      creator: { name: "Galeri Andi", url: "https://galeri.test/tentang" },
+      seller: { name: "Galeri Andi" },
+    });
+    const parsed = JSON.parse(serializeJsonLd(data));
+    expect(parsed["@type"]).toEqual(["VisualArtwork", "Product"]);
+    // Field Product (name, image, description, url) sama dengan VisualArtwork, tidak diulang.
+    expect(parsed).toMatchObject({
+      name: "Kepala Naga",
+      url: "https://galeri.test/karya/kepala-naga",
+      image: ["https://galeri.test/media/a.webp"],
+      description: "Naga kecil dari clay",
+      artform: "Patung clay",
+    });
+    expect(parsed.offers).toEqual({
+      "@type": "Offer",
+      url: "https://galeri.test/karya/kepala-naga",
+      price: 1_500_000,
+      priceCurrency: "IDR",
+      availability: "https://schema.org/InStock",
+      itemCondition: "https://schema.org/NewCondition",
+      seller: { "@type": "Organization", name: "Galeri Andi" },
+    });
+    // Tanpa seller eksplisit → nama situs dari creator.
+    const fallback = artworkJsonLd({
+      artwork: { ...base, priceIdr: 1_500_000, buyable: true },
+      url: "https://galeri.test/karya/kepala-naga",
+      imageUrls: [],
+      creator: { name: "Galeri Andi" },
+    });
+    expect(fallback.offers?.seller).toEqual({ "@type": "Organization", name: "Galeri Andi" });
+  });
+
+  it("karya tidak bisa dibeli → tanpa Product/Offer, termasuk saat harganya tampil (toko tutup)", () => {
+    for (const artwork of [
+      { ...base, priceIdr: 1_500_000, buyable: false }, // toko nonaktif: harga tampil, tapi tidak dijual online
+      { ...base, priceIdr: null, buyable: false }, // harga atas permintaan
+      { ...base, availability: "SOLD" as const, priceIdr: 1_500_000, buyable: false },
+    ]) {
+      const parsed = JSON.parse(
+        serializeJsonLd(artworkJsonLd({ artwork, url: "https://galeri.test/karya/x", imageUrls: [], creator: { name: "A" } })),
+      );
+      expect(parsed["@type"]).toBe("VisualArtwork");
+      expect(parsed).not.toHaveProperty("offers");
+    }
+  });
+
+  it("data tidak konsisten (buyable tapi harga disembunyikan/0/bukan Tersedia) → tanpa Offer, tanpa harga", () => {
+    for (const artwork of [
+      { ...base, priceIdr: null, buyable: true },
+      { ...base, priceIdr: 0, buyable: true },
+      { ...base, availability: "RESERVED" as const, priceIdr: 2_000_000, buyable: true },
+    ]) {
+      const data = artworkJsonLd({ artwork, url: "https://galeri.test/karya/x", imageUrls: [], creator: { name: "A" } });
+      expect(data["@type"]).toBe("VisualArtwork");
+      expect(data.offers).toBeUndefined();
+      expect(serializeJsonLd(data)).not.toMatch(/price|Offer|Product/);
+    }
   });
 
   it("serializeJsonLd meng-escape < supaya </script> di teks tidak menutup tag", () => {

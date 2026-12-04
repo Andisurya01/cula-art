@@ -1,11 +1,14 @@
 import { describe, expect, it } from "vitest";
 import {
   CATALOG_MAX_PAGE,
+  CATALOG_SORTS,
   catalogHref,
   catalogHrefFromForm,
   hasActiveFilters,
+  isPriceSort,
   parseCatalogParams,
 } from "./catalog";
+import { galleryCopy } from "./copy";
 
 describe("filter katalog di URL", () => {
   it("parse: nilai tidak dikenal/kosong jadi default", () => {
@@ -45,7 +48,21 @@ describe("filter katalog di URL", () => {
     expect(catalogHrefFromForm([])).toBe("/karya");
   });
 
+  it("urutan harga: terendah/tertinggi dikenali, bolak-balik href stabil, label ada di copy", () => {
+    expect(parseCatalogParams({ urut: "harga-terendah" }).sort).toBe("harga-terendah");
+    expect(parseCatalogParams({ urut: "harga-tertinggi" }).sort).toBe("harga-tertinggi");
+    expect(parseCatalogParams({ urut: "harga-rendah" }).sort).toBe("terbaru");
+    const href = catalogHref({ medium: "CLAY", sort: "harga-tertinggi", page: 2 });
+    expect(href).toBe("/karya?medium=CLAY&urut=harga-tertinggi&halaman=2");
+    expect(catalogHref(parseCatalogParams(Object.fromEntries(new URL(href, "https://x").searchParams)))).toBe(href);
+    expect(catalogHrefFromForm([["urut", "harga-terendah"], ["halaman", "3"]])).toBe("/karya?urut=harga-terendah");
+
+    expect(CATALOG_SORTS.filter(isPriceSort)).toEqual(["harga-terendah", "harga-tertinggi"]);
+    for (const sort of CATALOG_SORTS) expect(galleryCopy.catalog.sort[sort]).toBeTruthy();
+  });
+
   it("hasActiveFilters: urutan dan halaman tidak dihitung", () => {
+    expect(hasActiveFilters(parseCatalogParams({ urut: "harga-terendah" }))).toBe(false);
     expect(hasActiveFilters(parseCatalogParams({ urut: "unggulan", halaman: "2" }))).toBe(false);
     expect(hasActiveFilters(parseCatalogParams({ q: "naga" }))).toBe(true);
     expect(hasActiveFilters(parseCatalogParams({ tahun: "2026" }))).toBe(true);

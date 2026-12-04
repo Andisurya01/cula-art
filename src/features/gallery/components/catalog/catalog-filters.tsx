@@ -13,6 +13,7 @@ import {
   catalogHref,
   catalogHrefFromForm,
   hasActiveFilters,
+  isPriceSort,
   type CatalogFilters,
 } from "../../catalog";
 import { galleryCopy } from "../../copy";
@@ -217,6 +218,10 @@ export function CatalogFilterForm({
           {copy.resultCount(total)}
           {filters.q && <span> {copy.searchingFor(filters.q)}</span>}
         </p>
+        {/* Urutan harga: karya tanpa harga tampil sengaja di akhir (posisinya tidak boleh membocorkan harga). */}
+        {isPriceSort(filters.sort) && total > 0 && (
+          <p className="text-body-sm text-muted-foreground">{copy.priceSortNote}</p>
+        )}
         {active && (
           <Link
             href={catalogHref({ sort: filters.sort })}

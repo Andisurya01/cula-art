@@ -1,13 +1,26 @@
-// Data terstruktur schema.org untuk Galeri (fungsi murni). Nanti ditambah Product + Offer saat toko aktif.
+// Data terstruktur schema.org untuk Galeri (fungsi murni). Karya yang bisa dibeli (Fase 8, S14) juga
+// bertipe Product dengan satu Offer.
 
 import { galleryCopy } from "./copy";
 import type { GalleryArtworkDetail } from "./dto";
 
 type QuantitativeValue = { "@type": "QuantitativeValue"; value: number; unitCode: "CMT" };
 
+export type OfferJsonLd = {
+  "@type": "Offer";
+  url: string;
+  /** Rupiah bulat (S11). */
+  price: number;
+  priceCurrency: "IDR";
+  availability: "https://schema.org/InStock";
+  itemCondition: "https://schema.org/NewCondition";
+  seller: { "@type": "Organization"; name: string };
+};
+
 export type VisualArtworkJsonLd = {
   "@context": "https://schema.org";
-  "@type": "VisualArtwork";
+  /** Karya yang bisa dibeli = satu entitas bertipe ganda (karya seni sekaligus produk), bukan dua node. */
+  "@type": "VisualArtwork" | ["VisualArtwork", "Product"];
   name: string;
   url: string;
   image?: string[];
@@ -22,6 +35,8 @@ export type VisualArtworkJsonLd = {
   depth?: QuantitativeValue;
   creator: { "@type": "Person"; name: string; url?: string };
   inLanguage: "id-ID";
+  /** Hanya untuk karya yang bisa dibeli. */
+  offers?: OfferJsonLd;
 };
 
 function centimeters(value: number | null): QuantitativeValue | undefined {
@@ -34,19 +49,41 @@ function text(value: string | null | undefined): string | undefined {
 }
 
 /**
- * JSON-LD `VisualArtwork` untuk halaman detail. Semua URL harus absolut. Hanya memakai field DTO
- * publik, jadi harga tersembunyi tidak mungkin ikut.
+ * Offer untuk karya yang bisa dibeli (S1 sudah dihitung server di `buyable`), atau undefined. Harga
+ * diambil dari DTO publik (`priceIdr` null jika disembunyikan), jadi harga tersembunyi tidak mungkin
+ * ikut; syarat ganda di sini menjaga seandainya `buyable` dan harga tidak konsisten.
+ */
+export function artworkOffer(artwork: GalleryArtworkDetail, url: string, sellerName: string): OfferJsonLd | undefined {
+  if (!artwork.buyable || artwork.availability !== "AVAILABLE") return undefined;
+  if (artwork.priceIdr === null || !Number.isInteger(artwork.priceIdr) || artwork.priceIdr <= 0) return undefined;
+  return {
+    "@type": "Offer",
+    url,
+    price: artwork.priceIdr,
+    priceCurrency: "IDR",
+    availability: "https://schema.org/InStock",
+    itemCondition: "https://schema.org/NewCondition",
+    seller: { "@type": "Organization", name: sellerName },
+  };
+}
+
+/**
+ * JSON-LD untuk halaman detail: `VisualArtwork`, ditambah `Product` + `offers` jika karya bisa dibeli.
+ * Semua URL harus absolut. Hanya memakai field DTO publik, jadi harga tersembunyi tidak mungkin ikut.
+ * `seller` = nama situs (default: nama `creator`, yang memang nama situs).
  */
 export function artworkJsonLd(input: {
   artwork: GalleryArtworkDetail;
   url: string;
   imageUrls: string[];
   creator: { name: string; url?: string };
+  seller?: { name: string };
 }): VisualArtworkJsonLd {
   const { artwork } = input;
+  const offers = artworkOffer(artwork, input.url, input.seller?.name ?? input.creator.name);
   return {
     "@context": "https://schema.org",
-    "@type": "VisualArtwork",
+    "@type": offers ? ["VisualArtwork", "Product"] : "VisualArtwork",
     name: artwork.title,
     url: input.url,
     image: input.imageUrls.length > 0 ? input.imageUrls : undefined,
@@ -61,6 +98,7 @@ export function artworkJsonLd(input: {
     depth: centimeters(artwork.depthCm),
     creator: { "@type": "Person", name: input.creator.name, url: input.creator.url },
     inLanguage: "id-ID",
+    offers,
   };
 }
 

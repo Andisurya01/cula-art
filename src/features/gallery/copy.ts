@@ -40,6 +40,27 @@ export const galleryCopy = {
     ctaCatalog: "Lihat karya",
     backToTop: "Kembali ke atas",
     rights: (year: number, name: string) => `© ${year} ${name}`,
+    /** Kolom tautan halaman hukum (hanya saat toko aktif). */
+    legal: "Informasi",
+    terms: "Syarat & Ketentuan",
+    privacy: "Kebijakan Privasi",
+    returns: "Pengembalian",
+  },
+  /** Toko (Fase 8): ikon keranjang di header dan tombol beli di detail karya. */
+  shop: {
+    cart: "Keranjang",
+    /** aria-label ikon keranjang; jumlah belum diketahui sebelum halaman selesai dimuat. */
+    cartLabel: (count: number | null) => (count === null ? "Keranjang" : `Keranjang (${count} karya)`),
+    buy: "Beli",
+    addToCart: "Tambah ke keranjang",
+    inCart: "Ada di keranjang",
+    viewCart: "Lihat keranjang",
+    added: (title: string) => `"${title}" ditambahkan ke keranjang.`,
+    cartFull: (max: number) => `Keranjang penuh (maks. ${max} karya)`,
+    cartFullDescription: "Selesaikan pesanan atau keluarkan karya lain dari keranjang dulu.",
+    addFailed: "Karya ini tidak bisa ditambahkan ke keranjang.",
+    storageBlocked: "Browser ini tidak mengizinkan keranjang disimpan. Matikan mode privat atau izinkan penyimpanan situs, lalu coba lagi.",
+    previewDisabled: "Tombol beli nonaktif di pratinjau.",
   },
   social: {
     instagram: "Instagram",
@@ -150,7 +171,10 @@ export const galleryCopy = {
     yearLabel: "Tahun",
     yearAll: "Semua tahun",
     sortLabel: "Urutkan",
-    sort: { terbaru: "Terbaru", unggulan: "Unggulan" },
+    // Label pendek supaya "Urutkan: …" muat di pilihan selebar setengah layar HP 375 px.
+    sort: { terbaru: "Terbaru", unggulan: "Unggulan", "harga-terendah": "Termurah", "harga-tertinggi": "Termahal" },
+    /** Urutan harga: karya tanpa harga tampil tidak ikut diurutkan (posisinya bisa membocorkan harga). */
+    priceSortNote: "Karya tanpa harga tercantum ada di akhir.",
     resultCount: (n: number) => (n === 0 ? "Tidak ada karya" : `${n} karya`),
     searchingFor: (q: string) => `untuk "${q}"`,
     clearFilters: "Hapus filter",

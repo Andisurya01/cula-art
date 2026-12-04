@@ -6,15 +6,17 @@ import { cache } from "react";
 import type { Medium, Prisma } from "@prisma/client";
 import { requireAdmin } from "@/features/auth/dal";
 import { db } from "@/lib/db";
+import { isBuyable } from "@/features/shop/rules";
 import { MEDIUMS } from "@/lib/labels";
 import { routes } from "@/lib/routes";
-import { CATALOG_PAGE_SIZE, type CatalogFilters } from "./catalog";
+import { CATALOG_PAGE_SIZE, isPriceSort, type CatalogFilters, type CatalogSort } from "./catalog";
 import type {
   GalleryArtworkCard,
   GalleryArtworkDetail,
   GalleryImage,
   GalleryProcessLink,
   GalleryProfile,
+  GalleryShop,
   GalleryStats,
 } from "./dto";
 import { instagramUrl, tiktokUrl } from "./format";
@@ -75,7 +77,7 @@ function toImage(row: { storageKey: string; width: number; height: number; alt: 
   return { src: routes.media(row.storageKey), width: row.width, height: row.height, alt: row.alt.trim() || fallbackAlt };
 }
 
-/** Harga hanya ikut jika boleh ditampilkan. */
+/** Harga hanya ikut jika boleh ditampilkan. Syarat yang sama dipakai urutan harga katalog (`PUBLIC_PRICE`). */
 function publicPrice(row: Pick<CardRow, "priceIdr" | "showPrice" | "availability">): number | null {
   if (!row.showPrice || row.priceIdr === null || row.availability === "NOT_FOR_SALE") return null;
   return row.priceIdr;
@@ -94,7 +96,7 @@ function toCard(row: CardRow): GalleryArtworkCard {
   };
 }
 
-function toDetail(row: DetailRow): GalleryArtworkDetail {
+function toDetail(row: DetailRow, shopEnabled: boolean): GalleryArtworkDetail {
   const main = row.images.filter((img) => !img.isProcess);
   const process = row.images.filter((img) => img.isProcess);
   const seen = new Set<string>();
@@ -119,6 +121,7 @@ function toDetail(row: DetailRow): GalleryArtworkDetail {
     processLinks,
     publishedAt: row.publishedAt,
     updatedAt: row.updatedAt,
+    buyable: isBuyable({ ...row, visibility: "PUBLISHED" }, shopEnabled),
   };
 }
 
@@ -153,6 +156,14 @@ export const getGalleryProfile = cache(async (): Promise<GalleryProfile> => {
     instagramUrl: instagramUrl(s?.igHandle),
     tiktokUrl: tiktokUrl(s?.tiktokHandle),
   };
+});
+
+// ---- Toko (Fase 8) ----
+
+/** Toko aktif/nonaktif (Pengaturan → Toko). Halaman Galeri di-revalidate saat pengaturan ini berubah. */
+export const getGalleryShop = cache(async (): Promise<GalleryShop> => {
+  const s = await db.setting.findUnique({ where: { id: "default" }, select: { shopEnabled: true } });
+  return { enabled: s?.shopEnabled ?? false };
 });
 
 // ---- Daftar karya ----
@@ -241,15 +252,56 @@ function catalogWhere(filters: CatalogFilters): Prisma.ArtworkWhereInput {
   };
 }
 
+/** Urutan "terbaru"; `id` sebagai pemutus seri supaya urutan selalu sama (paging "Muat lagi" stabil). */
+function newestFirst(): Prisma.ArtworkOrderByWithRelationInput[] {
+  return [{ publishedAt: "desc" }, { id: "asc" }];
+}
+
+/**
+ * Karya yang harganya tampil di Galeri, sama persis dengan `publicPrice`: `showPrice`, ada harga, dan
+ * bukan Koleksi pribadi. `NO_PUBLIC_PRICE` = kebalikannya (ditulis eksplisit, tanpa NOT, supaya jelas
+ * untuk harga NULL). Bersama keduanya mencakup setiap karya tepat satu kali.
+ */
+const PUBLIC_PRICE: Prisma.ArtworkWhereInput = {
+  showPrice: true,
+  priceIdr: { not: null },
+  availability: { not: "NOT_FOR_SALE" },
+};
+const NO_PUBLIC_PRICE: Prisma.ArtworkWhereInput = {
+  OR: [{ showPrice: false }, { priceIdr: null }, { availability: "NOT_FOR_SALE" }],
+};
+
+/** `take` karya pertama katalog dalam urutan yang dipilih (urutan total, jadi halaman N-1 = awalan halaman N). */
+async function findCatalogRows(where: Prisma.ArtworkWhereInput, sort: CatalogSort, take: number): Promise<CardRow[]> {
+  if (!isPriceSort(sort)) {
+    const orderBy: Prisma.ArtworkOrderByWithRelationInput[] =
+      sort === "unggulan" ? [{ isFeatured: "desc" }, { featuredOrder: "asc" }, ...newestFirst()] : newestFirst();
+    return db.artwork.findMany({ where, orderBy, take, select: cardSelect });
+  }
+  // PRIVASI: hanya karya yang harganya tampil yang diurutkan menurut harga. Karya "Harga atas
+  // permintaan" (showPrice = false), tanpa harga, atau Koleksi pribadi selalu menyusul setelah SEMUA
+  // karya berharga, dengan urutan terbaru. Jadi posisinya tidak pernah bergantung pada harga tersembunyi.
+  const priced = await db.artwork.findMany({
+    where: { AND: [where, PUBLIC_PRICE] },
+    orderBy: [{ priceIdr: sort === "harga-terendah" ? "asc" : "desc" }, ...newestFirst()],
+    take,
+    select: cardSelect,
+  });
+  if (priced.length >= take) return priced;
+  const rest = await db.artwork.findMany({
+    where: { AND: [where, NO_PUBLIC_PRICE] },
+    orderBy: newestFirst(),
+    take: take - priced.length,
+    select: cardSelect,
+  });
+  return [...priced, ...rest];
+}
+
 /** Katalog: halaman 1..`filters.page` sekaligus (tombol "Muat lagi" menaikkan `page`). */
 export async function getCatalog(filters: CatalogFilters): Promise<{ items: GalleryArtworkCard[]; total: number }> {
   const where = catalogWhere(filters);
-  const orderBy: Prisma.ArtworkOrderByWithRelationInput[] =
-    filters.sort === "unggulan"
-      ? [{ isFeatured: "desc" }, { featuredOrder: "asc" }, { publishedAt: "desc" }, { id: "asc" }]
-      : [{ publishedAt: "desc" }, { id: "asc" }];
   const [rows, total] = await Promise.all([
-    db.artwork.findMany({ where, orderBy, take: filters.page * CATALOG_PAGE_SIZE, select: cardSelect }),
+    findCatalogRows(where, filters.sort, filters.page * CATALOG_PAGE_SIZE),
     db.artwork.count({ where }),
   ]);
   return { items: rows.map(toCard), total };
@@ -275,8 +327,11 @@ export type GalleryArtworkLookup =
 
 /** Detail karya Terbit berdasarkan slug; slug lama → arahkan ke slug baru; selain itu null (404). */
 export const getGalleryArtwork = cache(async (slug: string): Promise<GalleryArtworkLookup> => {
-  const row = await db.artwork.findFirst({ where: { ...PUBLISHED, slug }, select: detailSelect });
-  if (row) return { kind: "found", artwork: toDetail(row) };
+  const [row, shop] = await Promise.all([
+    db.artwork.findFirst({ where: { ...PUBLISHED, slug }, select: detailSelect }),
+    getGalleryShop(),
+  ]);
+  if (row) return { kind: "found", artwork: toDetail(row, shop.enabled) };
 
   const redirect = await db.artworkSlugRedirect.findUnique({
     where: { oldSlug: slug },
@@ -321,5 +376,6 @@ export async function getSitemapArtworks(): Promise<{ slug: string; updatedAt: D
 export async function getArtworkPreview(id: string): Promise<GalleryArtworkDetail | null> {
   await requireAdmin();
   const row = await db.artwork.findUnique({ where: { id }, select: detailSelect });
-  return row ? toDetail(row) : null;
+  // Pratinjau tidak menampilkan tombol Beli (karya mungkin masih Draft).
+  return row ? toDetail(row, false) : null;
 }

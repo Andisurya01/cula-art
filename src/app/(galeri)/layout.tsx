@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { GalleryShell } from "@/features/gallery/components/layout/gallery-shell";
-import { getGalleryProfile } from "@/features/gallery/queries";
+import { getGalleryProfile, getGalleryShop } from "@/features/gallery/queries";
 
 // Halaman Galeri di-cache; aksi Studio memanggil revalidateGallery(). Revalidasi per jam hanya cadangan.
 export const revalidate = 3600;
@@ -17,6 +17,11 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default async function GaleriLayout({ children }: { children: React.ReactNode }) {
-  const profile = await getGalleryProfile();
-  return <GalleryShell profile={profile}>{children}</GalleryShell>;
+  // Toko aktif (Fase 8): ikon keranjang di header + tautan halaman hukum di footer.
+  const [profile, shop] = await Promise.all([getGalleryProfile(), getGalleryShop()]);
+  return (
+    <GalleryShell profile={profile} shopEnabled={shop.enabled}>
+      {children}
+    </GalleryShell>
+  );
 }

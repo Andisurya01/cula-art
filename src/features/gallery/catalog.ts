@@ -12,8 +12,17 @@ export const CATALOG_MAX_PAGE = 50;
 export const CATALOG_STATUSES = ["AVAILABLE", "UNAVAILABLE"] as const;
 export type CatalogStatus = (typeof CATALOG_STATUSES)[number];
 
-export const CATALOG_SORTS = ["terbaru", "unggulan"] as const;
+/**
+ * Urutan katalog. Urutan harga (Fase 8) hanya menyusun karya yang harganya tampil; karya "Harga atas
+ * permintaan" dan Koleksi pribadi selalu menyusul di akhir dengan urutan terbaru (lihat `getCatalog`).
+ */
+export const CATALOG_SORTS = ["terbaru", "unggulan", "harga-terendah", "harga-tertinggi"] as const;
 export type CatalogSort = (typeof CATALOG_SORTS)[number];
+export type CatalogPriceSort = Extract<CatalogSort, "harga-terendah" | "harga-tertinggi">;
+
+export function isPriceSort(sort: CatalogSort): sort is CatalogPriceSort {
+  return sort === "harga-terendah" || sort === "harga-tertinggi";
+}
 
 export type CatalogFilters = {
   medium: Medium | null;

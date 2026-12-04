@@ -33,7 +33,12 @@ export type GalleryArtworkDetail = GalleryArtworkCard & {
   processLinks: GalleryProcessLink[];
   publishedAt: Date | null;
   updatedAt: Date;
+  /** Fase 8 (S1): toko aktif + Terbit + Tersedia + harga ditampilkan + harga > 0 → tombol Beli. */
+  buyable: boolean;
 };
+
+/** Status toko untuk Galeri (ikon keranjang di header, tombol Beli). Tanpa konfigurasi pembayaran. */
+export type GalleryShop = { enabled: boolean };
 
 /** Ringkasan publik untuk pil statistik Beranda; hanya dihitung dari karya Terbit. */
 export type GalleryStats = {
