@@ -77,11 +77,14 @@ export function ArtworkDetailForm({
   artwork,
   projects,
   photos,
+  availabilityLock = null,
 }: {
   artwork: EditableArtwork;
   projects: { id: string; title: string }[];
   /** Foto yang sudah diunggah, untuk Bantu AI "Dari foto". */
   photos: PhotoItem[];
+  /** Alasan ketersediaan dikunci karena pesanan aktif (Fase 8); null = boleh diubah. */
+  availabilityLock?: string | null;
 }) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
@@ -100,10 +103,13 @@ export function ArtworkDetailForm({
 
   const onSubmit = form.handleSubmit((values) => {
     startTransition(async () => {
-      const result = await callAction(() => updateArtwork(artwork.id, values));
+      // Nilai ketersediaan saat form dimuat: server hanya menulisnya jika pengguna benar-benar mengubahnya.
+      const result = await callAction(() => updateArtwork(artwork.id, values, artwork.availability));
       if (!result.ok) {
         const slugError = result.fieldErrors?.slug?.[0];
         if (slugError) form.setError("slug", { message: slugError });
+        const availabilityError = result.fieldErrors?.availability?.[0];
+        if (availabilityError) form.setError("availability", { message: availabilityError });
         toast.error(result.error);
         return;
       }
@@ -312,12 +318,21 @@ export function ArtworkDetailForm({
           </Field>
 
           <div className="grid gap-4 rounded-card-nested border p-4">
-            <Field id="artwork-availability" label="Ketersediaan" error={errors.availability?.message}>
+            <Field
+              id="artwork-availability"
+              label="Ketersediaan"
+              error={errors.availability?.message}
+              hint={availabilityLock ?? undefined}
+            >
               <Controller
                 control={form.control}
                 name="availability"
                 render={({ field }) => (
-                  <Select value={field.value} onValueChange={(v) => field.onChange(v as Availability)}>
+                  <Select
+                    value={field.value}
+                    onValueChange={(v) => field.onChange(v as Availability)}
+                    disabled={availabilityLock !== null}
+                  >
                     <SelectTrigger id="artwork-availability" className="w-full">
                       <SelectValue />
                     </SelectTrigger>

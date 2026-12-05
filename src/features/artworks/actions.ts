@@ -4,13 +4,15 @@
 // Foto diunggah lewat Route Handler (src/app/studio/(app)/karya/[id]/foto/route.ts), bukan di sini.
 
 import sharp from "sharp";
-import type { Prisma } from "@prisma/client";
+import type { Availability, Prisma } from "@prisma/client";
 import { requireAdmin } from "@/features/auth/dal";
+import { ACTIVE_ORDER_STATUSES } from "@/features/shop/status";
 import { fail, fromZodError, ok, type ActionResult } from "@/lib/action";
 import { formatWib } from "@/lib/date";
 import { db } from "@/lib/db";
 import { deleteFilesQuietly, generateStorageKey, readStoredFile, saveFile } from "@/lib/storage";
 import {
+  availabilityLockReason,
   deleteBlockedReason,
   introducedProblems,
   isSameIdSet,
@@ -22,6 +24,7 @@ import {
 import {
   ALT_MAX_LENGTH,
   artworkContentsSchema,
+  availabilityBeforeSchema,
   artworkDetailSchema,
   createArtworkSchema,
   fromProjectSchema,
@@ -33,6 +36,7 @@ import {
   type ArtworkDetailInput,
 } from "./schema";
 import {
+  findActiveOrder,
   getSlugOwners,
   isUniqueViolation,
   loadPublishState,
@@ -44,9 +48,14 @@ import {
 const NOT_FOUND = "Karya tidak ditemukan";
 const IMAGE_NOT_FOUND = "Foto tidak ditemukan";
 const SLUG_CONFLICT = "Slug bentrok dengan karya lain. Coba simpan lagi.";
+const AVAILABILITY_CHANGED = "Ketersediaan karya baru saja berubah (mungkin ada pesanan masuk). Muat ulang halaman.";
+
+/** Membatalkan transaksi simpan karya saat ketersediaan tidak boleh/tidak bisa diubah. */
+class AvailabilityRejected extends Error {}
 
 type Tx = Prisma.TransactionClient;
 
+/** Semua field form kecuali ketersediaan (ditulis terpisah dengan compare-and-set, lihat updateArtwork). */
 function toArtworkData(d: ArtworkDetailInput) {
   return {
     title: d.title,
@@ -60,7 +69,6 @@ function toArtworkData(d: ArtworkDetailInput) {
     materials: d.materials,
     weightGram: d.weightGram,
     projectId: d.projectId,
-    availability: d.availability,
     priceIdr: d.priceIdr,
     showPrice: d.showPrice,
     isFeatured: d.isFeatured,
@@ -119,21 +127,33 @@ export async function createArtwork(input: unknown): Promise<ActionResult<{ id: 
 /**
  * Simpan form detail. Slug: jika `autoSlug` dan karya belum pernah terbit, slug dibuat ulang dari judul;
  * selain itu slug dari input (validasi + unik). Slug lama dicatat di ArtworkSlugRedirect.
+ *
+ * Ketersediaan (Fase 8): `availabilityBefore` = nilai saat form dimuat. Sama dengan input berarti pengguna
+ * tidak mengubahnya, jadi tidak ditulis (form basi tidak menimpa reservasi pembeli). Berbeda: ditolak selama
+ * ada pesanan aktif, lalu ditulis dengan syarat nilainya di database masih `availabilityBefore`, sehingga
+ * checkout yang berjalan bersamaan dan simpan form tidak bisa sama-sama menang.
  */
-export async function updateArtwork(id: unknown, input: unknown): Promise<ActionResult<{ slug: string }>> {
+export async function updateArtwork(
+  id: unknown,
+  input: unknown,
+  availabilityBefore?: unknown,
+): Promise<ActionResult<{ slug: string }>> {
   await requireAdmin();
   const parsedId = idSchema.safeParse(id);
   if (!parsedId.success) return fromZodError(parsedId.error);
   const parsed = artworkDetailSchema.safeParse(input);
   if (!parsed.success) return fromZodError(parsed.error);
+  const parsedBefore = availabilityBeforeSchema.safeParse(availabilityBefore);
+  if (!parsedBefore.success) return fromZodError(parsedBefore.error);
   const artworkId = parsedId.data;
   const data = parsed.data;
 
   const current = await db.artwork.findUnique({
     where: { id: artworkId },
-    select: { id: true, slug: true, publishedAt: true, projectId: true },
+    select: { id: true, slug: true, publishedAt: true, projectId: true, availability: true },
   });
   if (!current) return fail(NOT_FOUND);
+  const expectedAvailability: Availability = parsedBefore.data ?? current.availability;
 
   if (data.projectId && data.projectId !== current.projectId) {
     const project = await db.project.findUnique({ where: { id: data.projectId }, select: { id: true } });
@@ -163,6 +183,18 @@ export async function updateArtwork(id: unknown, input: unknown): Promise<Action
       });
       if (plan.kind === "invalid") return { ok: false, message: plan.message };
 
+      // Sebelum menulis apa pun: error di sini membatalkan seluruh transaksi.
+      if (data.availability !== expectedAvailability) {
+        const active = await findActiveOrder(tx, artworkId);
+        const locked = availabilityLockReason(active?.code ?? null);
+        if (locked) throw new AvailabilityRejected(locked);
+        const changed = await tx.artwork.updateMany({
+          where: { id: artworkId, availability: expectedAvailability },
+          data: { availability: data.availability },
+        });
+        if (changed.count === 0) throw new AvailabilityRejected(AVAILABILITY_CHANGED);
+      }
+
       if (plan.kind === "change" && plan.removeRedirect) {
         await tx.artworkSlugRedirect.delete({ where: { oldSlug: plan.removeRedirect } });
       }
@@ -182,6 +214,9 @@ export async function updateArtwork(id: unknown, input: unknown): Promise<Action
     });
   } catch (error) {
     if (isUniqueViolation(error)) return fail(SLUG_CONFLICT);
+    if (error instanceof AvailabilityRejected) {
+      return { ok: false, error: error.message, fieldErrors: { availability: [error.message] } };
+    }
     throw error;
   }
   if (!result.ok) return { ok: false, error: result.message, fieldErrors: { slug: [result.message] } };
@@ -234,7 +269,11 @@ export async function setArtworkVisibility(input: unknown): Promise<ActionResult
   return ok();
 }
 
-/** Hapus karya beserta semua file fotonya. Karya Terjual ditolak (hanya boleh diarsipkan). */
+/**
+ * Hapus karya beserta semua file fotonya. Karya Terjual atau di pesanan aktif ditolak. Penghapusan bersyarat
+ * ketersediaan yang dibaca, supaya checkout yang memesan karya ini bersamaan membuat penghapusan gagal.
+ * Pesanan lama tetap utuh (judul, harga, dan salinan foto disimpan di OrderItem).
+ */
 export async function deleteArtwork(id: unknown): Promise<ActionResult> {
   await requireAdmin();
   const parsedId = idSchema.safeParse(id);
@@ -246,12 +285,19 @@ export async function deleteArtwork(id: unknown): Promise<ActionResult> {
     select: { availability: true, projectId: true },
   });
   if (!artwork) return fail(NOT_FOUND);
-  const blocked = deleteBlockedReason(artwork.availability);
+  const active = await findActiveOrder(db, artworkId);
+  const blocked = deleteBlockedReason(artwork.availability, active?.code ?? null);
   if (blocked) return fail(blocked);
 
   const keys = await db.$transaction(async (tx) => {
     const images = await tx.artworkImage.findMany({ where: { artworkId }, select: { storageKey: true } });
-    const deleted = await tx.artwork.deleteMany({ where: { id: artworkId, availability: { not: "SOLD" } } });
+    const deleted = await tx.artwork.deleteMany({
+      where: {
+        id: artworkId,
+        availability: artwork.availability,
+        orderItems: { none: { order: { status: { in: [...ACTIVE_ORDER_STATUSES] } } } },
+      },
+    });
     return deleted.count > 0 ? images.map((img) => img.storageKey) : null;
   });
   if (!keys) return fail("Karya tidak bisa dihapus (mungkin baru saja diubah). Muat ulang halaman.");

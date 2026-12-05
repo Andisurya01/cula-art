@@ -7,12 +7,14 @@ import { Button } from "@/components/ui/button";
 import { requireAdmin } from "@/features/auth/dal";
 import { ArtworkAltDraftsProvider } from "@/features/artworks/components/alt-drafts-provider";
 import { ArtworkDetailForm } from "@/features/artworks/components/artwork-detail-form";
+import { ArtworkOrdersCard } from "@/features/artworks/components/artwork-orders-card";
 import { ArtworkPhotos } from "@/features/artworks/components/artwork-photos";
 import { DeleteArtworkButton } from "@/features/artworks/components/delete-artwork-button";
 import { ProcessContents } from "@/features/artworks/components/process-contents";
 import { PublishPanel } from "@/features/artworks/components/publish-panel";
-import { getArtwork, getArtworkFormOptions } from "@/features/artworks/queries";
-import { deleteBlockedReason, publishProblems } from "@/features/artworks/rules";
+import { getArtwork, getArtworkFormOptions, getArtworkOrders } from "@/features/artworks/queries";
+import { availabilityLockReason, deleteBlockedReason, publishProblems } from "@/features/artworks/rules";
+import { isActiveOrderStatus } from "@/features/shop/status";
 import { routes } from "@/lib/routes";
 
 type Props = { params: Promise<{ id: string }> };
@@ -26,10 +28,13 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 export default async function ArtworkDetailPage({ params }: Props) {
   await requireAdmin();
   const { id } = await params;
-  const [artwork, options] = await Promise.all([getArtwork(id), getArtworkFormOptions()]);
+  const [artwork, options, orders] = await Promise.all([getArtwork(id), getArtworkFormOptions(), getArtworkOrders(id)]);
   if (!artwork) notFound();
 
   const problems = publishProblems(artwork);
+  // Pesanan aktif terbaru memegang ketersediaan karya (Dipesan/Terjual); aksi server mengecek ulang.
+  const activeOrderCode = orders.find((order) => isActiveOrderStatus(order.status))?.code ?? null;
+  const availabilityLock = availabilityLockReason(activeOrderCode);
 
   return (
     <>
@@ -55,7 +60,7 @@ export default async function ArtworkDetailPage({ params }: Props) {
               artworkId={artwork.id}
               title={artwork.title}
               photoCount={artwork.images.length}
-              blockedReason={deleteBlockedReason(artwork.availability)}
+              blockedReason={deleteBlockedReason(artwork.availability, activeOrderCode)}
             />
           </>
         }
@@ -79,7 +84,7 @@ export default async function ArtworkDetailPage({ params }: Props) {
       {/* Draf teks alternatif dari Bantu AI (form detail) → editor alt per foto (kartu Foto). */}
       <ArtworkAltDraftsProvider>
         <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-start">
-          <div className="min-w-0 lg:sticky lg:top-6 lg:col-start-2 lg:row-start-1">
+          <div className="grid min-w-0 gap-5 lg:sticky lg:top-6 lg:col-start-2 lg:row-start-1">
             <PublishPanel
               artworkId={artwork.id}
               slug={artwork.slug}
@@ -87,6 +92,7 @@ export default async function ArtworkDetailPage({ params }: Props) {
               publishedAt={artwork.publishedAt}
               problems={problems}
             />
+            <ArtworkOrdersCard orders={orders} lockReason={availabilityLock} />
           </div>
           <div className="grid min-w-0 gap-5 lg:col-start-1 lg:row-start-1">
             <ArtworkPhotos artworkId={artwork.id} images={artwork.images} />
@@ -114,6 +120,7 @@ export default async function ArtworkDetailPage({ params }: Props) {
               }}
               projects={options.projects}
               photos={artwork.images}
+              availabilityLock={availabilityLock}
             />
             <ProcessContents
               artworkId={artwork.id}

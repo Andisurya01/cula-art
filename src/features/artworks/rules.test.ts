@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  availabilityLockReason,
   deleteBlockedReason,
   imagesMissingAlt,
   introducedProblems,
@@ -191,5 +192,12 @@ describe("hapus", () => {
   it("hanya karya Terjual yang tidak boleh dihapus", () => {
     expect(deleteBlockedReason("SOLD")).toMatch(/Arsipkan/);
     for (const a of ["NOT_FOR_SALE", "AVAILABLE", "RESERVED"] as const) expect(deleteBlockedReason(a)).toBeNull();
+  });
+
+  it("karya di pesanan aktif tidak bisa dihapus dan ketersediaannya dikunci (Fase 8)", () => {
+    expect(deleteBlockedReason("RESERVED", "GSK-261202-AB12")).toContain("GSK-261202-AB12");
+    expect(deleteBlockedReason("SOLD", "GSK-261202-AB12")).toMatch(/Arsipkan/);
+    expect(availabilityLockReason("GSK-261202-AB12")).toContain("GSK-261202-AB12");
+    expect(availabilityLockReason(null)).toBeNull();
   });
 });

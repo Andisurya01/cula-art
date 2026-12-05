@@ -11,6 +11,9 @@ export const ALT_MAX_LENGTH = 300;
 
 export const idSchema = z.string().trim().min(1, "ID tidak valid");
 
+/** Ketersediaan saat form detail dimuat (compare-and-set di updateArtwork); opsional. */
+export const availabilityBeforeSchema = z.enum(AVAILABILITIES, { error: "Ketersediaan tidak valid" }).optional();
+
 export const artworkTitleSchema = z
   .string()
   .trim()

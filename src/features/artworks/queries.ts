@@ -125,3 +125,19 @@ export async function getArtworkFormOptions() {
 }
 export type ArtworkFormOptions = Awaited<ReturnType<typeof getArtworkFormOptions>>;
 export type PostedContentOption = ArtworkFormOptions["postedContents"][number];
+
+/** Pesanan yang memuat karya ini (Fase 8), terbaru dulu; untuk kartu "Pesanan" di detail karya. */
+export async function getArtworkOrders(artworkId: string) {
+  const items = await db.orderItem.findMany({
+    where: { artworkId },
+    orderBy: { createdAt: "desc" },
+    take: 20,
+    select: {
+      priceIdr: true,
+      order: { select: { id: true, code: true, status: true, createdAt: true, buyerName: true } },
+    },
+  });
+  return items.map((item) => ({ ...item.order, priceIdr: item.priceIdr }));
+}
+
+export type ArtworkOrderItem = Awaited<ReturnType<typeof getArtworkOrders>>[number];

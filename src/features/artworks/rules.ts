@@ -176,9 +176,26 @@ export function isSlugTakenByOther(owners: SlugOwners, selfId?: string): boolean
   );
 }
 
+// ---- Pesanan (Fase 8) ----
+
+/**
+ * Selama karya ada di pesanan aktif (menunggu bayar sampai selesai), ketersediaannya diatur pesanan:
+ * Dipesan saat menunggu bayar, Terjual setelah dibayar. Null jika boleh diubah manual.
+ */
+export function availabilityLockReason(activeOrderCode: string | null): string | null {
+  return activeOrderCode
+    ? `Ketersediaan diatur oleh pesanan ${activeOrderCode}. Ubah lewat menu Pesanan (batalkan atau tunggu kedaluwarsa).`
+    : null;
+}
+
 // ---- Hapus ----
 
-/** Karya terjual tidak dihapus (nanti dirujuk pesanan), hanya diarsipkan. */
-export function deleteBlockedReason(availability: Availability): string | null {
-  return availability === "SOLD" ? "Karya yang sudah terjual tidak bisa dihapus. Arsipkan saja." : null;
+/**
+ * Karya terjual tidak dihapus (dirujuk pesanan), hanya diarsipkan. Karya di pesanan aktif juga tidak
+ * (pembayaran yang masuk harus bisa menandainya Terjual).
+ */
+export function deleteBlockedReason(availability: Availability, activeOrderCode: string | null = null): string | null {
+  if (availability === "SOLD") return "Karya yang sudah terjual tidak bisa dihapus. Arsipkan saja.";
+  if (activeOrderCode) return `Karya ini ada di pesanan ${activeOrderCode} yang masih aktif, jadi tidak bisa dihapus.`;
+  return null;
 }

@@ -4,6 +4,7 @@ import "server-only";
 import { revalidatePath } from "next/cache";
 import { Prisma, type ArtworkVisibility } from "@prisma/client";
 import { revalidateGallery } from "@/features/gallery/revalidate";
+import { ACTIVE_ORDER_STATUSES } from "@/features/shop/status";
 import { routes } from "@/lib/routes";
 import { slugify, uniqueSlug } from "@/lib/slug";
 import { isSlugTakenByOther, resolveCoverId, type PublishState, type SlugOwners } from "./rules";
@@ -38,6 +39,16 @@ export async function syncCover(client: Tx, artworkId: string): Promise<void> {
     data: { isCover: false },
   });
   if (coverId) await client.artworkImage.update({ where: { id: coverId }, data: { isCover: true } });
+}
+
+/** Pesanan aktif terbaru yang memegang karya ini (Dipesan/Terjual karena pesanan); null jika tidak ada. */
+export async function findActiveOrder(client: Tx, artworkId: string): Promise<{ id: string; code: string } | null> {
+  const item = await client.orderItem.findFirst({
+    where: { artworkId, order: { status: { in: [...ACTIVE_ORDER_STATUSES] } } },
+    orderBy: { createdAt: "desc" },
+    select: { order: { select: { id: true, code: true } } },
+  });
+  return item?.order ?? null;
 }
 
 /** Keadaan karya untuk pemeriksaan syarat terbit; null jika karya tidak ada. */
