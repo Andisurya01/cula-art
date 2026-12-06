@@ -91,7 +91,7 @@ Kunci Claude API dari Anthropic Console.
 
 `1` = semua fitur AI memakai jawaban contoh (`src/features/ai/mock.ts`), biaya 0, tanpa memanggil API. Detail di [Asisten AI](asisten-ai.md#mode-uji).
 
-- **Jangan pernah aktif di server.** Tidak ada pengaman otomatis seperti `PAYMENT_MOCK`; kode tidak menolaknya di produksi.
+- **Hanya situs lokal.** Seperti `PAYMENT_MOCK`, mode uji aktif hanya jika `SITE_URL` kosong, localhost, atau `*.test`. Di server publik semua permintaan AI ditolak sampai `AI_MOCK` dihapus, dan Pengaturan → Panduan AI menampilkan peringatan.
 - Taruh di `.env.local` untuk aplikasi. Untuk `npm run ai:eval`, set di shell (`$env:AI_MOCK="1"`), karena skrip itu tidak membaca `.env.local`.
 
 ## Toko dan pembayaran
@@ -142,7 +142,7 @@ Penerima email "pesanan dibayar" untuk pemilik. Kosong → email pemilik gagal d
 `MAIL_MOCK=1` = email tidak dikirim, tetapi ditulis sebagai `.eml` + `.html` ke `MAIL_OUTBOX_DIR`.
 
 - `MAIL_OUTBOX_DIR` kosong → `./.mail-outbox`. Path relatif dihitung dari cwd, sama seperti `UPLOAD_DIR`.
-- Seperti `AI_MOCK`, tidak ada pengaman produksi di kode. Jangan aktifkan di server, karena email pembeli tidak akan pernah terkirim.
+- Seperti `PAYMENT_MOCK` dan `AI_MOCK`, hanya aktif jika `SITE_URL` lokal (localhost/`.test`). Di server publik, status email menjadi "belum siap" dan pengiriman gagal sampai `MAIL_MOCK` dihapus.
 
 ## Variabel lain yang dibaca kode
 

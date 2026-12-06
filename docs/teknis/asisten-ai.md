@@ -110,7 +110,7 @@ Karena kunci advisory, dua klik bersamaan tidak bisa sama-sama lolos sisa slot t
 - Tetap lewat cek batas dan tercatat di `AiRun`. Kunci API tidak dibutuhkan, tetapi AI tetap harus dinyalakan di Pengaturan.
 - Instruksi tambahan khusus untuk menguji kegagalan: `uji:error`, `uji:tolak`, `uji:terpotong`, `uji:lambat`.
 - Panel menampilkan badge "Mode uji".
-- **Tidak ada pengaman produksi di kode.** Jangan pernah menyetel `AI_MOCK` di server.
+- **Hanya situs lokal.** Mode uji aktif hanya jika `SITE_URL` kosong, localhost, atau `*.test`/`*.localhost` (`isLocalSiteUrl` di `src/lib/site.ts`, sama seperti `PAYMENT_MOCK`). Di situs publik, `AI_MOCK=1` membuat semua permintaan AI (dan `ai:eval`) ditolak dengan `AI_MESSAGES.mockBlocked`. Tidak ada jawaban contoh dan tidak ada panggilan API berbayar, dan Pengaturan → Panduan AI menampilkan peringatan.
 
 ## Prompt berversi
 

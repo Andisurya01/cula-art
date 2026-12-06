@@ -24,6 +24,7 @@ export function AiGuideTab({ data, pillars }: { data: AiSettingsPageData; pillar
         }}
         hasApiKey={data.hasApiKey}
         mock={data.mock}
+        mockBlocked={data.mockBlocked}
       />
       <AiUsageCard usage={data.usage} monthlyBudgetUsd={guide.monthlyBudgetUsd} recentRuns={data.recentRuns} />
       <AiGuideContentForm guide={guide} pillars={pillars} />

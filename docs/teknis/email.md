@@ -64,7 +64,7 @@ Contoh Gmail: host `smtp.gmail.com`, port `465`, user = alamat Gmail, pass = app
 - Hasil tetap dicatat di linimasa sebagai terkirim.
 - Pengirim default di mode uji jika `MAIL_FROM` kosong: `Galeri <noreply@localhost>`.
 - Test selalu memakai mode ini (`MAIL_MOCK=1`, folder `.test-mail/<pid>`), lihat [Testing](testing.md#lingkungan-test).
-- **Tidak ada pengaman produksi di kode.** Jangan setel `MAIL_MOCK` di server; email pembeli tidak akan pernah terkirim.
+- **Hanya situs lokal.** Mode uji aktif hanya jika `SITE_URL` kosong, localhost, atau `*.test`/`*.localhost` (`isLocalSiteUrl` di `src/lib/site.ts`). Di situs publik, `mailStatus()` menjadi "belum siap" dan `sendMail` gagal dengan alasan jelas (tercatat di linimasa pesanan, bisa dikirim ulang setelah `MAIL_MOCK` dihapus). Email tidak pernah diam-diam ditulis ke folder lokal.
 
 Saat menguji dengan SMTP asli, jangan mengirim email ke alamat orang lain; pakai alamat sendiri.
 

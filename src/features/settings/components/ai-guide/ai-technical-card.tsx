@@ -36,10 +36,13 @@ export function AiTechnicalCard({
   settings,
   hasApiKey,
   mock,
+  mockBlocked = false,
 }: {
   settings: AiTechnicalSettings;
   hasApiKey: boolean;
   mock: boolean;
+  /** AI_MOCK=1 di situs non-lokal: permintaan AI ditolak. */
+  mockBlocked?: boolean;
 }) {
   const { pending, run } = useRunAction();
   const form = useForm<AiTechnicalSettings>({
@@ -72,7 +75,7 @@ export function AiTechnicalCard({
         )}
       </CardHeader>
       <CardContent className="grid gap-4">
-        <ApiKeyStatus hasApiKey={hasApiKey} mock={mock} />
+        <ApiKeyStatus hasApiKey={hasApiKey} mock={mock} mockBlocked={mockBlocked} />
 
         <form onSubmit={onSubmit} noValidate className="grid gap-4">
           <div className="flex items-start justify-between gap-4 rounded-card-nested border px-4 py-3">
@@ -200,7 +203,7 @@ export function AiTechnicalCard({
 }
 
 /** Hanya status terpasang/belum; isi kunci tidak pernah sampai ke browser. */
-function ApiKeyStatus({ hasApiKey, mock }: { hasApiKey: boolean; mock: boolean }) {
+function ApiKeyStatus({ hasApiKey, mock, mockBlocked }: { hasApiKey: boolean; mock: boolean; mockBlocked: boolean }) {
   const Icon = hasApiKey ? CircleCheck : KeyRound;
   return (
     <div className="grid gap-2 rounded-card-nested bg-muted px-4 py-3 text-sm">
@@ -225,6 +228,12 @@ function ApiKeyStatus({ hasApiKey, mock }: { hasApiKey: boolean; mock: boolean }
         <p className="text-xs text-muted-foreground">
           Mode uji aktif (<code className="font-mono">AI_MOCK=1</code>): semua tombol Bantu AI memakai jawaban
           contoh tanpa memanggil API, biaya 0.
+        </p>
+      )}
+      {mockBlocked && (
+        <p role="alert" className="text-xs font-medium text-destructive">
+          <code className="font-mono">AI_MOCK=1</code> hanya untuk situs lokal, jadi semua tombol Bantu AI ditolak.
+          Hapus <code className="font-mono">AI_MOCK</code> dari .env server lalu restart.
         </p>
       )}
     </div>

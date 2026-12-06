@@ -5,6 +5,7 @@ import Anthropic from "@anthropic-ai/sdk";
 export const AI_MESSAGES = {
   disabled: "Asisten AI nonaktif. Nyalakan di Pengaturan → Panduan AI.",
   noKey: "Kunci API Anthropic belum terpasang di server (ANTHROPIC_API_KEY).",
+  mockBlocked: "AI_MOCK=1 hanya untuk situs lokal. Hapus AI_MOCK dari .env server lalu restart.",
   dailyLimit: (limit: number) => `Batas ${limit} panggilan AI hari ini sudah tercapai. Coba lagi besok atau naikkan batasnya di Pengaturan.`,
   monthlyBudget: (budget: number) =>
     `Biaya AI bulan ini sudah mencapai batas US$${budget}. Naikkan batasnya di Pengaturan jika perlu.`,

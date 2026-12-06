@@ -3,7 +3,8 @@ import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { db } from "@/lib/db";
 import { formatWib } from "@/lib/date";
-import { hasAnthropicKey, isAiMockMode } from "../client";
+import { hasAnthropicKey, isAiMockBlocked, isAiMockMode } from "../client";
+import { AI_MESSAGES } from "../errors";
 import { CONTEXT_LOADERS, loadTaxonomy } from "../context";
 import { AI_FEATURE_LABELS, type AiFeature } from "../features";
 import { formatUsd } from "../format";
@@ -109,6 +110,7 @@ export function estimateEvalUsd(counts: Partial<Record<AiFeature, number>>, mode
 }
 
 export async function runEvals(options: EvalOptions): Promise<{ results: EvalCaseResult[]; reportPath: string | null }> {
+  if (isAiMockBlocked()) throw new Error(AI_MESSAGES.mockBlocked);
   const mock = isAiMockMode();
   if (!mock && !hasAnthropicKey()) throw new Error("ANTHROPIC_API_KEY belum diisi di .env (atau pakai AI_MOCK=1).");
   const { systemText, names, rules, guideLabel } = await setup(options.useDbGuide);

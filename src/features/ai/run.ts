@@ -6,7 +6,7 @@ import type {
   BetaMessageStreamParams,
 } from "@anthropic-ai/sdk/resources/beta/messages/messages";
 import { db } from "@/lib/db";
-import { AiStreamError, hasAnthropicKey, isAiMockMode, streamClaude, type StreamResult } from "./client";
+import { AiStreamError, hasAnthropicKey, isAiMockBlocked, isAiMockMode, streamClaude, type StreamResult } from "./client";
 import { AiContextError, CONTEXT_LOADERS, loadTaxonomy, type LoadedContext, type Taxonomy } from "./context";
 import { AI_MESSAGES, aiErrorMessage } from "./errors";
 import { AI_FEATURES, type AiFeature } from "./features";
@@ -98,6 +98,7 @@ export async function runAiFeature<F extends AiFeature>(
   const input = def.input.safeParse(rawInput);
   if (!input.success) return fail(input.error.issues[0]?.message ?? AI_MESSAGES.badInput);
 
+  if (isAiMockBlocked()) return fail(AI_MESSAGES.mockBlocked);
   const mock = isAiMockMode();
   if (!mock && !hasAnthropicKey()) return fail(AI_MESSAGES.noKey);
 

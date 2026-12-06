@@ -1,5 +1,6 @@
 import "server-only";
 import { randomBytes } from "node:crypto";
+import { isLocalSiteUrl } from "@/lib/site";
 
 // Konfigurasi pembayaran dari environment (S5, S6). SATU-SATUNYA pembaca MIDTRANS_SERVER_KEY.
 // Server Key tidak pernah dikirim ke client, ditulis ke log, atau ditampilkan di Studio.
@@ -22,19 +23,7 @@ function mockServerKey(): string {
   return store.__galeriMockPaymentKey;
 }
 
-/** SITE_URL kosong (default localhost), localhost/127.0.0.1/[::1], atau host `*.localhost`/`*.test`. */
-export function isLocalSiteUrl(siteUrl: string | undefined): boolean {
-  const raw = siteUrl?.trim();
-  if (!raw) return true;
-  try {
-    const host = new URL(raw).hostname.toLowerCase();
-    return (
-      host === "localhost" || host === "127.0.0.1" || host === "[::1]" || host.endsWith(".localhost") || host.endsWith(".test")
-    );
-  } catch {
-    return false;
-  }
-}
+export { isLocalSiteUrl };
 
 export function paymentConfig(env: NodeJS.ProcessEnv = process.env): PaymentConfig {
   const isProduction = env.MIDTRANS_IS_PRODUCTION?.trim() === "true";

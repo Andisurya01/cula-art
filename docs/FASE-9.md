@@ -145,7 +145,7 @@ Selesai 6 Des 2026.
   - Temuannya diperbaiki. Contohnya: halaman hukum yang tidak bisa diisi dari UI, tabel angka per platform untuk form metrik, langkah uji pesanan sendiri, `psql` di PATH Windows, prioritas `DATABASE_URL` shell di atas `.env`, dan `Copy-Item` yang menimpa `.env`.
 
 **Temuan untuk nanti (tidak diperbaiki di fase ini):**
-- **Mode uji tanpa pengaman produksi.** `AI_MOCK` dan `MAIL_MOCK` tidak dijaga di produksi seperti `PAYMENT_MOCK`. `demo-gallery`/`demo-metrics` hanya dijaga `NODE_ENV`. `ai:eval` hanya membaca `.env` (bukan `.env.local`).
+- **Mode uji.** `demo-gallery`/`demo-metrics` hanya dijaga `NODE_ENV`. (Sudah diperbaiki 6 Des 2026: `AI_MOCK` dan `MAIL_MOCK` kini hanya aktif di situs lokal seperti `PAYMENT_MOCK`; di situs publik permintaan AI ditolak dan email "belum siap".) `ai:eval` hanya membaca `.env` (bukan `.env.local`).
 - **Toko:**
   - `canTransition` tidak memuat EXPIRED/CANCELLED → REFUNDED yang dipakai `markLatePaymentRefunded`.
   - Catatan FASE-8 menulis bayar terlambat setelah dibatalkan bisa menghidupkan pesanan; menurut kode hanya EXPIRED.

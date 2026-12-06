@@ -1,15 +1,30 @@
 import "server-only";
 import Anthropic from "@anthropic-ai/sdk";
 import type { BetaMessage, BetaMessageStreamParams } from "@anthropic-ai/sdk/resources/beta/messages/messages";
+import { isLocalSiteUrl } from "@/lib/site";
 import type { UsageLike } from "./models";
 
 // Satu-satunya tempat yang membaca ANTHROPIC_API_KEY dan membuat klien SDK. Hanya dipakai di server.
 
 let client: Anthropic | null = null;
 
-/** Mode uji (AI_MOCK=1): jawaban contoh tanpa memanggil API. */
+/**
+ * Mode uji (AI_MOCK=1): jawaban contoh tanpa memanggil API. Hanya di situs lokal (SITE_URL localhost/.test),
+ * sama seperti PAYMENT_MOCK. Di server publik `blocked`: permintaan AI ditolak dengan pesan jelas, bukan
+ * diam-diam memakai jawaban contoh atau beralih ke API berbayar.
+ */
+export function aiMockState(env: NodeJS.ProcessEnv = process.env): { active: boolean; blocked: boolean } {
+  if (env.AI_MOCK?.trim() !== "1") return { active: false, blocked: false };
+  return isLocalSiteUrl(env.SITE_URL) ? { active: true, blocked: false } : { active: false, blocked: true };
+}
+
 export function isAiMockMode(): boolean {
-  return process.env.AI_MOCK === "1";
+  return aiMockState().active;
+}
+
+/** AI_MOCK=1 di situs non-lokal: semua permintaan AI ditolak sampai AI_MOCK dihapus. */
+export function isAiMockBlocked(): boolean {
+  return aiMockState().blocked;
 }
 
 export function hasAnthropicKey(): boolean {

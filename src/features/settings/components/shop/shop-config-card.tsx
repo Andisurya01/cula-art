@@ -42,6 +42,14 @@ function paymentNote(payment: PaymentStatus): React.ReactNode {
 }
 
 function mailNote(mail: MailStatus): React.ReactNode {
+  if (mail.mode === "mock" && !mail.ready) {
+    return (
+      <>
+        <Env name="MAIL_MOCK=1" /> hanya untuk situs lokal, jadi email pembeli tidak terkirim. Hapus{" "}
+        <Env name="MAIL_MOCK" /> dari .env server lalu restart.
+      </>
+    );
+  }
   if (mail.mode === "mock") {
     return (
       <>

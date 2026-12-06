@@ -2,6 +2,7 @@ import "server-only";
 import { mkdir, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import nodemailer, { type Transporter } from "nodemailer";
+import { isLocalSiteUrl } from "@/lib/site";
 import type { RenderedEmail } from "./templates";
 
 // Pengirim email (S9). SMTP akun email sendiri lewat nodemailer; SATU-SATUNYA pembaca SMTP_* dan MAIL_*.
@@ -18,7 +19,13 @@ function env(name: string): string {
 
 export function mailStatus(): MailStatus {
   const ownerEmailSet = env("OWNER_EMAIL") !== "";
-  if (env("MAIL_MOCK") === "1") return { mode: "mock", ready: true, reason: null, ownerEmailSet };
+  if (env("MAIL_MOCK") === "1") {
+    // Sama seperti PAYMENT_MOCK: hanya di situs lokal. Di server publik email pembeli tidak boleh diam-diam
+    // berakhir di folder lokal, jadi statusnya "belum siap" dan pengiriman gagal dengan alasan jelas.
+    return isLocalSiteUrl(process.env.SITE_URL)
+      ? { mode: "mock", ready: true, reason: null, ownerEmailSet }
+      : { mode: "mock", ready: false, reason: "MAIL_MOCK hanya untuk situs lokal (SITE_URL bukan localhost/.test)", ownerEmailSet };
+  }
   const missing = ["SMTP_HOST", "SMTP_USER", "SMTP_PASS", "MAIL_FROM"].filter((name) => env(name) === "");
   return missing.length
     ? { mode: "smtp", ready: false, reason: `${missing.join(", ")} belum diisi`, ownerEmailSet }
@@ -78,7 +85,7 @@ async function writeToOutbox(to: string, email: RenderedEmail, tag: string): Pro
 export async function sendMail(to: string, email: RenderedEmail, tag: string): Promise<MailResult> {
   const status = mailStatus();
   try {
-    if (status.mode === "mock") {
+    if (status.mode === "mock" && status.ready) {
       await writeToOutbox(to, email, tag);
       return { ok: true };
     }

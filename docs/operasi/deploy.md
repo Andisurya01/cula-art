@@ -190,7 +190,7 @@ Arti setiap variabel ada di [Variabel lingkungan](../teknis/variabel-lingkungan.
 
 Aturan `.env` produksi:
 
-- **Jangan pernah** isi `AI_MOCK`, `PAYMENT_MOCK`, `MAIL_MOCK`, atau `MAIL_OUTBOX_DIR`. Itu mode uji lokal. `PAYMENT_MOCK` diblokir otomatis jika `SITE_URL` bukan localhost, tetapi `AI_MOCK` dan `MAIL_MOCK` tidak.
+- **Jangan pernah** isi `AI_MOCK`, `PAYMENT_MOCK`, `MAIL_MOCK`, atau `MAIL_OUTBOX_DIR`. Itu mode uji lokal. Ketiganya diblokir otomatis jika `SITE_URL` bukan localhost/`.test`. Akibatnya pembayaran, tombol Bantu AI, atau email pembeli menolak bekerja sampai variabelnya dihapus, dan Pengaturan menampilkan peringatan.
 - `DATABASE_URL_TEST` tidak dibutuhkan di server.
 - Hanya satu file `.env`. Jangan menyalin `.env.local` dari laptop: Next.js membacanya juga dan nilainya **menang** atas `.env`.
 - Midtrans dimulai dengan kunci Sandbox (`SB-Mid-server-…`) dan `MIDTRANS_IS_PRODUCTION="false"`. Pindah ke Production mengikuti [go-live](go-live.md#13-pindah-ke-midtrans-production).

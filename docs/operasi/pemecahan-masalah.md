@@ -310,7 +310,9 @@ Lalu jalankan [uji kirim SMTP](go-live.md#5-email-smtp): galatnya mencetak kode 
 | "Model AI yang dipilih tidak tersedia untuk akun ini…" | Ganti **Model** di **Pengaturan teknis**. |
 | "Batas permintaan Anthropic tercapai…" atau "sedang sibuk" | Coba lagi beberapa saat lagi. |
 | Hasil muncul sekaligus di akhir, bukan bertahap | `/studio/ai` tidak boleh dikompres; pastikan `/etc/caddy/Caddyfile` masih sama dengan [`deploy/Caddyfile`](../../deploy/Caddyfile). |
-| Badge **Mode uji** di **Pengaturan teknis**, jawaban selalu contoh | `AI_MOCK` ada di `.env` server. Hapus, lalu restart. |
+| Badge **Mode uji** di **Pengaturan teknis**, jawaban selalu contoh | `AI_MOCK` ada di `.env` dan `SITE_URL` masih localhost/`.test`. Hapus `AI_MOCK` (dan isi `SITE_URL` dengan domain asli), lalu restart. |
+| Semua tombol Bantu AI gagal dengan pesan "AI_MOCK=1 hanya untuk situs lokal" | `AI_MOCK` tertinggal di `.env` server. Hapus, lalu restart. |
+| Email pesanan gagal dengan alasan "MAIL_MOCK hanya untuk situs lokal" | `MAIL_MOCK` tertinggal di `.env` server. Hapus, pastikan `SMTP_*` terisi, restart, lalu kirim ulang email dari detail pesanan. |
 
 20 panggilan terakhir beserta status dan pesan galatnya ada di **Pengaturan** → **Panduan AI**.
 

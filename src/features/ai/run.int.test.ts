@@ -155,6 +155,12 @@ describe("runAiFeature: ditolak sebelum dikirim (tanpa AiRun)", () => {
     expect((await run("hook", hookInput())).outcome).toEqual({ ok: false, error: AI_MESSAGES.noKey });
 
     vi.mocked(hasAnthropicKey).mockReturnValue(true);
+    // AI_MOCK=1 di situs publik (bukan localhost/.test): ditolak, tidak memakai jawaban contoh atau API berbayar.
+    vi.stubEnv("AI_MOCK", "1");
+    vi.stubEnv("SITE_URL", "https://galeri-contoh.com");
+    expect((await run("hook", hookInput())).outcome).toEqual({ ok: false, error: AI_MESSAGES.mockBlocked });
+    vi.unstubAllEnvs();
+
     const invalid = await run("hook", { title: "" });
     expect(invalid.outcome.ok).toBe(false);
     expect(invalid.events).toEqual([{ type: "error", message: "Isi judul konten dulu" }]);

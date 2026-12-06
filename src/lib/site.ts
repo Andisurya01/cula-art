@@ -14,6 +14,23 @@ export function getSiteUrl(): string {
   }
 }
 
+/**
+ * SITE_URL kosong (default localhost), localhost/127.0.0.1/[::1], atau host `*.localhost`/`*.test`.
+ * Mode uji (PAYMENT_MOCK, AI_MOCK, MAIL_MOCK) hanya aktif di situs lokal, supaya tidak pernah menyala di server publik.
+ */
+export function isLocalSiteUrl(siteUrl: string | undefined): boolean {
+  const raw = siteUrl?.trim();
+  if (!raw) return true;
+  try {
+    const host = new URL(raw).hostname.toLowerCase();
+    return (
+      host === "localhost" || host === "127.0.0.1" || host === "[::1]" || host.endsWith(".localhost") || host.endsWith(".test")
+    );
+  } catch {
+    return false;
+  }
+}
+
 /** URL absolut untuk path internal, mis. `absoluteUrl("/karya/naga")`. */
 export function absoluteUrl(path: string): string {
   return new URL(path, `${getSiteUrl()}/`).toString();

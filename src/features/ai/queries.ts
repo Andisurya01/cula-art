@@ -2,7 +2,7 @@ import "server-only";
 import { db } from "@/lib/db";
 import { startOfWibMonth } from "@/lib/date";
 import { COST_ESTIMATE_SAMPLE, estimateCallCost, summarizeAiUsage } from "@/lib/analytics/ai-usage";
-import { hasAnthropicKey, isAiMockMode } from "./client";
+import { hasAnthropicKey, isAiMockBlocked, isAiMockMode } from "./client";
 import { AI_FEATURES, type AiFeature } from "./features";
 import { parseAiGuideRow } from "./guide-schema";
 import { AI_MODELS, DEFAULT_AI_MODEL, isAiModelId, MOCK_MODEL } from "./models";
@@ -90,6 +90,8 @@ export async function getAiSettingsPageData(now: Date = new Date()) {
     guide,
     hasApiKey: hasAnthropicKey(),
     mock: isAiMockMode(),
+    /** AI_MOCK=1 di situs non-lokal: semua permintaan AI ditolak sampai AI_MOCK dihapus. */
+    mockBlocked: isAiMockBlocked(),
     usage: summarizeAiUsage(monthRuns, guide.monthlyBudgetUsd),
     recentRuns,
   };
