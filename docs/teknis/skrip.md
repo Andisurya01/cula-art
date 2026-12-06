@@ -24,6 +24,7 @@ Semua perintah npm di `package.json` dan semua file di `scripts/`: kapan dipakai
 | `npm run admin:reset-2fa` | `tsx scripts/admin-reset-2fa.ts` | Darurat: HP hilang dan kode pemulihan habis. **Berbahaya.** |
 | `npm run admin:reset-password` | `tsx scripts/admin-reset-password.ts` | Darurat: lupa password. **Berbahaya.** |
 | `npm run ai:eval` | `tsx --conditions=react-server scripts/ai-eval.ts` | Set uji Asisten AI. **Berbiaya** dengan `--konfirmasi`, kecuali `AI_MOCK=1`. |
+| `npm run docs:ppt` | `tsx scripts/docs-ppt.ts` | Membuat ulang `docs/panduan-penggunaan.pptx` dari `docs/gambar/`. |
 | `npm run docs:screenshots` | `tsx --experimental-websocket scripts/docs-screenshots.ts` | Membuat ulang semua screenshot `docs/gambar/`. |
 
 Seed Prisma terdaftar di `package.json` sebagai `"prisma": { "seed": "tsx prisma/seed.ts" }`, jadi dijalankan dengan `npx prisma db seed`. Prisma 6 mencetak peringatan bahwa properti `package.json#prisma` sudah usang (deprecated); peringatan ini aman diabaikan.
@@ -148,6 +149,10 @@ Yang perlu diketahui pengembang:
 - Tidak menyentuh `galeri_dev`, `uploads/`, atau server lain. Database sementara `galeri_docs` dibuat dengan role dari `DATABASE_URL`, jadi role itu butuh `CREATEDB`.
 - Kunci API, kunci Midtrans, dan SMTP dari `.env` dikosongkan untuk server screenshot; AI, pembayaran, dan email memakai mode uji.
 - Di Node 20, skrip menjalankan ulang dirinya dengan `--experimental-websocket` (penanda internal `DOCS_WS_RESPAWN`).
+
+### `scripts/docs-ppt.ts`
+
+`npm run docs:ppt` membuat `docs/panduan-penggunaan.pptx` dengan `pptxgenjs` (devDependency), lalu mengganti warna tema PowerPoint lewat `jszip` (`applyThemeColors` di `scripts/docs/ppt-helpers.ts`). Gambar WebP dikonversi ke JPEG dengan sharp di folder sementara sistem, yang dihapus di akhir. Fungsi murni (teks tebal, perkiraan tinggi teks, teks alternatif, warna tema) diuji di `scripts/docs/ppt-helpers.test.ts`. Cara memakai dan memperbarui isi slide: [Cara menulis dokumentasi](../menulis-dokumentasi.md#presentasi-panduan-ppt).
 
 | File | Isi |
 | --- | --- |

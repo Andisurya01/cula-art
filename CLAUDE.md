@@ -79,7 +79,8 @@ src/test/                        # helper test: db.ts (resetDatabase), next-head
 prisma/schema.prisma, prisma/seed.ts, scripts/admin-*.ts
 scripts/docs-screenshots.ts      # npm run docs:screenshots; scripts/docs/: shots.ts (daftar screenshot), seed.ts (data contoh),
                                  # guard.ts (hanya galeri_dev lokal), environment.ts (galeri_docs + next dev), page.ts/cdp.ts (Chrome)
-docs/                            # README.md (indeks), menulis-dokumentasi.md, panduan/, teknis/, operasi/, gambar/ (WebP dari skrip), PRD.md, FASE-*.md
+scripts/docs-ppt.ts              # npm run docs:ppt → docs/panduan-penggunaan.pptx (isi slide di file ini; helper murni scripts/docs/ppt-helpers.ts)
+docs/                            # README.md (indeks), menulis-dokumentasi.md, panduan/, teknis/, operasi/, gambar/ (WebP dari skrip), panduan-penggunaan.pptx, PRD.md, FASE-*.md
 ```
 
 ## Aturan kode
@@ -112,6 +113,7 @@ npm run admin:create        # akun pemilik (sekali); admin:reset-2fa, admin:rese
 npm run ai:eval -- <fitur|semua> [--model …] [--batas n] [--panduan-db] [--konfirmasi]   # set uji AI; --konfirmasi = BERBIAYA (tanya pengguna dulu), kecuali AI_MOCK=1
 npx tsx scripts/demo-metrics.ts [--jumlah 1000] [--hapus]   # data contoh metrik berlabel [Demo] di galeri_dev; hapus lagi setelah uji
 npm run docs:screenshots [-- --hanya <bagian>] [-- --jelajah /studio/ide]   # screenshot docs/gambar/ (galeri_docs sementara, ± 6-10 menit)
+npm run docs:ppt [-- --keluar <file.pptx>]   # presentasi docs/panduan-penggunaan.pptx dari docs/gambar/ (beberapa detik)
 ```
 
 `TEST_DB_NAME=galeri_xxx_test npx vitest run …` memakai database test lain (nama wajib berakhiran `_test`), supaya beberapa run test integrasi bisa paralel.
@@ -186,7 +188,7 @@ Aturan animasi (berlaku mulai Fase 7, keputusan A1-A9 di `docs/FASE-7.md`):
 Aturan dokumentasi (berlaku mulai Fase 9, keputusan G1-G10 di `docs/FASE-9.md`):
 
 - Dokumentasi ada di `docs/` (indeks `docs/README.md`, gaya dan templat di `docs/menulis-dokumentasi.md`): `panduan/` untuk pemilik dan pembeli (bergambar), `teknis/` untuk pengembang, `operasi/` untuk server. `PRD.md` dan `FASE-*.md` tetap sebagai riwayat; dokumen lain menautnya, bukan menyalin.
-- Perubahan tampilan atau alur (menu, tombol, label, langkah) wajib memperbarui halaman panduan terkait di commit yang sama, lalu menjalankan ulang `npm run docs:screenshots` (atau `-- --hanya <bagian>`). Perubahan tabel, variabel lingkungan, skrip npm, atau route wajib memperbarui `docs/teknis/`; perubahan deploy/server memperbarui `docs/operasi/`.
+- Perubahan tampilan atau alur (menu, tombol, label, langkah) wajib memperbarui halaman panduan terkait di commit yang sama, lalu menjalankan ulang `npm run docs:screenshots` (atau `-- --hanya <bagian>`) dan `npm run docs:ppt`; jika label atau langkah itu juga ada di presentasi, perbarui teks slidenya di `scripts/docs-ppt.ts`. Perubahan tabel, variabel lingkungan, skrip npm, atau route wajib memperbarui `docs/teknis/`; perubahan deploy/server memperbarui `docs/operasi/`.
 - Screenshot hanya dibuat skrip, tidak pernah manual: daftar di `scripts/docs/shots.ts`, data contoh di `scripts/docs/seed.ts` + `scripts/demo-*.ts`, akun uji sementara, mode uji AI/pembayaran/email. Skrip memakai database sementara `galeri_docs` dan `next dev` di port sendiri (mulai 3200), lalu menghapusnya; `galeri_dev`, `uploads/`, dan server lain tidak disentuh. Tidak boleh ada data, email, nomor, atau kunci asli di gambar.
 - `shots.ts` mencari elemen dari teks yang terlihat (tombol, label, aria-label). Mengganti label UI bisa membuat skrip gagal: jalankan ulang skrip dan sesuaikan entrinya. Screenshot baru = entri baru di `shots.ts` + dipakai di dokumen.
 - `scripts/docs/docs-links.test.ts` (bagian `npm run test`) gagal jika tautan relatif, anchor judul, atau gambar di `README.md`/`docs/` rusak, gambar tanpa teks alternatif, gambar tidak dipakai dokumen, atau isi `docs/gambar/` tidak sama dengan daftar `shots.ts`.

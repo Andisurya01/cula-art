@@ -40,6 +40,8 @@ Untuk pemilik Studio. Setiap halaman menjelaskan satu menu: untuk apa, langkah-l
 | [14. Galeri dan pembeli](panduan/14-galeri-dan-pembeli.md) | Panduan singkat untuk pengunjung dan pembeli |
 | [15. Tanya jawab](panduan/15-tanya-jawab.md) | Pertanyaan umum dan pemecahan masalah pengguna |
 
+Versi presentasi: [panduan-penggunaan.pptx](panduan-penggunaan.pptx), 44 slide ringkasan halaman-halaman di atas (dibuat dengan `npm run docs:ppt`).
+
 ## Dokumentasi teknis
 
 Untuk pengembang (atau sesi Claude) yang akan menjalankan, menguji, dan mengubah kode.

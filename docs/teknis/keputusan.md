@@ -149,6 +149,7 @@ Fase terakhir. Rincian: [FASE-9 keputusan](../FASE-9.md#keputusan).
 | Screenshot hanya dari skrip (`npm run docs:screenshots`) lewat Chrome DevTools Protocol, di database sementara `galeri_docs` (G3). | Gambar bisa dibuat ulang setelah tampilan berubah, tanpa paket baru dan tanpa menyentuh data asli. |
 | Hanya data contoh dan mode uji di gambar (G5). | Tidak ada data, email, nomor, atau kunci asli di repo. |
 | Aturan mutakhir di `CLAUDE.md` + test tautan dan gambar (G9). | Dokumentasi tidak tertinggal dari kode. |
+| Presentasi panduan dibuat skrip (`npm run docs:ppt`, `pptxgenjs` sebagai devDependency), bukan disunting manual di PowerPoint (G11). | Dek bisa dibuat ulang dari screenshot terbaru; paket hanya dipakai skrip, tidak ikut ke aplikasi. |
 
 Cara menulis dan memperbarui: [Menulis dokumentasi](../menulis-dokumentasi.md).
 

@@ -4,7 +4,7 @@ Aturan untuk semua dokumen di `docs/`. Tujuannya supaya panduan selalu cocok den
 
 ## Kapan dokumentasi wajib diperbarui
 
-- **Tampilan atau alur berubah** (tombol, label, menu, langkah): perbarui panduan terkait di `docs/panduan/`, lalu jalankan ulang `npm run docs:screenshots`.
+- **Tampilan atau alur berubah** (tombol, label, menu, langkah): perbarui panduan terkait di `docs/panduan/`, lalu jalankan ulang `npm run docs:screenshots` dan `npm run docs:ppt`. Jika label atau langkah itu juga ada di presentasi, perbarui teks slidenya di `scripts/docs-ppt.ts`.
 - **Kode, data, atau perintah berubah** (tabel baru, variabel lingkungan baru, skrip npm baru): perbarui `docs/teknis/` di commit yang sama.
 - **Cara deploy atau server berubah**: perbarui `docs/operasi/`.
 
@@ -20,6 +20,7 @@ docs/
   teknis/                   untuk pengembang
   operasi/                  untuk server: deploy, go-live, backup, pemeliharaan
   gambar/<bagian>/          screenshot WebP, dibuat oleh npm run docs:screenshots
+  panduan-penggunaan.pptx   presentasi cara penggunaan, dibuat oleh npm run docs:ppt
   PRD.md, FASE-*.md         spesifikasi dan riwayat (ditaut, tidak disalin)
 ```
 
@@ -93,3 +94,17 @@ Yang perlu diketahui:
 - Jika sebuah screenshot gagal, gambar layar saat itu disimpan di `.docs-gagal.png` (di akar proyek, abaikan atau hapus setelah dilihat). Untuk melacak masalah halaman (muat ulang berulang, request yang menggantung, error console), jalankan dengan `DOCS_DEBUG=1` (PowerShell: `$env:DOCS_DEBUG = "1"`).
 - Ukuran layar: `desktop` 1280×800, `desktop-tinggi` 1280×1100 (dialog panjang), `mobile` 390×844.
 - Data contoh ditulis di `scripts/docs/seed.ts`. Semua nama pembeli, email (`@contoh.test`, `@galeri.test`), dan nomor (`62800000000…`) fiktif.
+
+## Presentasi panduan (PPT)
+
+`docs/panduan-penggunaan.pptx` meringkas panduan pengguna dalam 44 slide: satu bagian per kelompok menu, langkah bernomor di kiri, dan screenshot dari `docs/gambar/` di kanan. Buat ulang dengan:
+
+```powershell
+npm run docs:ppt
+```
+
+- Isi slide ditulis di `scripts/docs-ppt.ts` dan mengikuti halaman di `docs/panduan/`. Label tombol dan menu di slide ditulis tangan, jadi perlu diperbarui jika labelnya berubah. Teks tebal ditandai `**…**` seperti Markdown.
+- Gambar diambil dari `docs/gambar/`. Jalankan `npm run docs:ppt` setelah `npm run docs:screenshots` supaya presentasi memakai gambar terbaru.
+- Teks alternatif setiap gambar diambil dari dokumen panduan. Skrip gagal jika gambar tidak ada atau tidak dipakai di `docs/panduan/`, atau jika langkah dan catatan sebuah slide diperkirakan melewati batas. Pesan galat menyebut teks mana yang perlu dipendekkan.
+- Tidak butuh database, server, Chrome, atau jaringan, dan selesai dalam beberapa detik. Untuk dicek dulu sebelum menimpa: `npm run docs:ppt -- --keluar <path>.pptx`.
+- Muat-tidaknya teks hanya diperkirakan. Setelah mengubah teks slide, buka hasilnya di PowerPoint dan periksa slide yang berubah.

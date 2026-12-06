@@ -15,6 +15,7 @@
     "admin:reset-2fa": "tsx scripts/admin-reset-2fa.ts",
     "admin:reset-password": "tsx scripts/admin-reset-password.ts",
     "ai:eval": "tsx --conditions=react-server scripts/ai-eval.ts",
+    "docs:ppt": "tsx scripts/docs-ppt.ts",
     "docs:screenshots": "tsx --experimental-websocket scripts/docs-screenshots.ts"
   },
   "dependencies": {
@@ -56,6 +57,8 @@
     "@types/react-dom": "^19",
     "eslint": "^9",
     "eslint-config-next": "16.4.6",
+    "jszip": "^3.10.2",
+    "pptxgenjs": "^4.0.1",
     "prisma": "^6.19.3",
     "tailwindcss": "^4",
     "tsx": "^4.23.15",
