@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # /usr/local/bin/galeri-backup — backup harian database + foto unggahan.
-# Dijalankan root lewat cron (lihat docs/DEPLOY.md). Menyimpan 14 hari terakhir di /var/backups/galeri;
+# Dijalankan root lewat cron (lihat docs/operasi/backup-pulihkan.md). Menyimpan 14 hari terakhir di /var/backups/galeri;
 # salinan ke lokasi lain diambil dari sini (laptop atau penyimpanan lain).
 # Backup berisi hash password dan secret 2FA: set AGE_RECIPIENT (kunci publik age) supaya file
 # dienkripsi; kunci privatnya disimpan di luar server (pengelola password).

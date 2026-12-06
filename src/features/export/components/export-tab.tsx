@@ -55,7 +55,7 @@ export function ExportTab() {
             Backup harian berjalan otomatis di server (cron pukul 02.30 WIB, disimpan 14 hari,
             terenkripsi, dan disalin ke lokasi lain). Isinya database lengkap dan folder foto
             unggahan. Cara memasang dan menguji pemulihannya ada di{" "}
-            <span className="font-mono text-xs">docs/DEPLOY.md</span> bagian Backup harian.
+            <span className="font-mono text-xs">docs/operasi/backup-pulihkan.md</span>.
           </p>
           <p>
             Impor atau pulihkan data dari file ekspor tidak tersedia di Studio. Pemulihan dilakukan
