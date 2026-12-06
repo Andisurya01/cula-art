@@ -55,3 +55,7 @@ next-env.d.ts
 
 # laporan set uji Asisten AI (npm run ai:eval)
 /.ai-evals/
+
+# skrip screenshot dokumentasi (npm run docs:screenshots): gambar jelajah dan layar terakhir saat gagal
+/.docs-jelajah-*.png
+/.docs-gagal.png
