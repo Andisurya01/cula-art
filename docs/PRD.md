@@ -796,7 +796,8 @@ flowchart LR
   F6["Fase 6: Tampilan ✅<br/>Token tema, mode gelap/terang,<br/>menu Tampilan + reset,<br/>redesain Galeri & Studio"]
   F7["Fase 7: Animasi & interaksi ✅<br/>Transisi halaman, gerak halus,<br/>detail interaksi,<br/>reduced motion"]
   F8["Fase 8: Toko ✅ (mode uji)<br/>Keranjang, checkout tamu,<br/>Midtrans, ongkir per zona,<br/>Pesanan, email, halaman hukum"]
-  F9["Nanti<br/>Impor API IG/TikTok,<br/>Notifikasi, Tanya data (chat AI)"]
+  F9["Fase 9: Dokumentasi ✅<br/>Panduan pengguna bergambar,<br/>dokumentasi teknis & operasi,<br/>skrip screenshot"]
+  F10["Nanti<br/>Impor API IG/TikTok,<br/>Notifikasi, Tanya data (chat AI)"]
   F1 --> F2
   F2 --> F3
   F3 --> F4
@@ -805,6 +806,7 @@ flowchart LR
   F6 --> F7
   F7 -->|"ada permintaan beli karya"| F8
   F8 --> F9
+  F9 --> F10
 ```
 
 Fase 4 (Data) menyiapkan struktur untuk impor API: ID post dari platform di Post, dan sumber data (manual/API) di MetricSnapshot dan AccountSnapshot. Panggilan API-nya sendiri belum ada.
@@ -897,6 +899,10 @@ Rinciannya S1-S15 dan "Hasil dan keputusan implementasi" di `docs/FASE-8.md`.
 - [x] Halaman status pesanan tidak menampilkan alamat lengkap, email, atau WhatsApp.
 - [x] Email lewat nodemailer 10 (SMTP akun sendiri), dikirim setelah respons; gagal kirim tidak membatalkan pesanan.
 - [x] (3 Des 2026) Halaman hukum disembunyikan dari publik selama masih ada penanda `[ISI: …]`: publik melihat "sedang disiapkan", toko tidak bisa dinyalakan, draf hanya di pratinjau Studio.
+
+**Keputusan (5 Desember 2026)**
+
+- [x] Fase terakhir adalah Fase 9: Dokumentasi. Isinya panduan pengguna (per menu dan alur, dengan screenshot), panduan pembeli, dokumentasi teknis, dan dokumentasi operasi (deploy, go-live, backup, pemeliharaan). Format Markdown di `docs/` dengan screenshot yang dibuat ulang oleh `npm run docs:screenshots`. Rincian G1-G10 di `docs/FASE-9.md`.
 
 **Pertanyaan terbuka**
 

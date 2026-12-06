@@ -5,9 +5,9 @@ Satu web app, satu domain, dua sisi:
 - **Galeri** (publik, `/`): etalase karya gambar dan patung clay ala katalog marketplace, sekaligus toko karya orisinal (Fase 8).
 - **Studio** (privat, `/studio`, wajib login): content planner untuk konten TikTok/Instagram (target 2-3 post per minggu, keputusan berbasis data) plus pengelolaan karya yang tampil di Galeri.
 
-Spesifikasi lengkap ada di `docs/PRD.md`. Baca PRD sebelum mengerjakan fitur baru; jika implementasi menyimpang dari PRD, tanyakan dulu atau perbarui PRD di commit yang sama. Fase 1 ada di `docs/FASE-1.md`, Fase 2 di `docs/FASE-2.md`, Fase 3 di `docs/FASE-3.md`, Fase 4 di `docs/FASE-4.md`, Fase 5 di `docs/FASE-5.md`, Fase 6 di `docs/FASE-6.md`, Fase 7 di `docs/FASE-7.md`, Fase 8 di `docs/FASE-8.md`.
+Spesifikasi lengkap ada di `docs/PRD.md`. Baca PRD sebelum mengerjakan fitur baru; jika implementasi menyimpang dari PRD, tanyakan dulu atau perbarui PRD di commit yang sama. Fase 1 ada di `docs/FASE-1.md`, Fase 2 di `docs/FASE-2.md`, Fase 3 di `docs/FASE-3.md`, Fase 4 di `docs/FASE-4.md`, Fase 5 di `docs/FASE-5.md`, Fase 6 di `docs/FASE-6.md`, Fase 7 di `docs/FASE-7.md`, Fase 8 di `docs/FASE-8.md`, Fase 9 di `docs/FASE-9.md`. Dokumentasi pengguna, teknis, dan operasi: `docs/README.md`.
 
-> Status kode (3 Des 2026): Fase 8 selesai di mode uji (toko: keranjang, checkout tamu, Midtrans Snap redirect + notifikasi, ongkir per zona, email SMTP, menu Pesanan, halaman hukum draf). Go-live toko menunggu deploy, akun Midtrans production, dan peninjauan halaman hukum. Fase 1-7 selesai; deploy ke VPS menunggu domain + VPS (`docs/DEPLOY.md`). Keputusan implementasi di akhir setiap `docs/FASE-*.md`.
+> Status kode (6 Des 2026): Fase 9 selesai (dokumentasi bergambar di `docs/`, `npm run docs:screenshots`). Fase 8 selesai di mode uji (toko: keranjang, checkout tamu, Midtrans Snap redirect + notifikasi, ongkir per zona, email SMTP, menu Pesanan, halaman hukum draf). Go-live toko menunggu deploy, akun Midtrans production, dan peninjauan halaman hukum. Fase 1-7 selesai; deploy ke VPS menunggu domain + VPS (`docs/operasi/deploy.md`, checklist `docs/operasi/go-live.md`). Keputusan implementasi di akhir setiap `docs/FASE-*.md`.
 
 ## Lingkungan
 
@@ -77,6 +77,9 @@ src/lib/date.ts                  # helper minggu & WIB
 src/lib/db.ts                    # Prisma client singleton
 src/test/                        # helper test: db.ts (resetDatabase), next-headers.ts (mock), global-setup.ts
 prisma/schema.prisma, prisma/seed.ts, scripts/admin-*.ts
+scripts/docs-screenshots.ts      # npm run docs:screenshots; scripts/docs/: shots.ts (daftar screenshot), seed.ts (data contoh),
+                                 # guard.ts (hanya galeri_dev lokal), environment.ts (galeri_docs + next dev), page.ts/cdp.ts (Chrome)
+docs/                            # README.md (indeks), menulis-dokumentasi.md, panduan/, teknis/, operasi/, gambar/ (WebP dari skrip), PRD.md, FASE-*.md
 ```
 
 ## Aturan kode
@@ -108,6 +111,7 @@ npm run build               # butuh PostgreSQL jalan (halaman Galeri di-prerende
 npm run admin:create        # akun pemilik (sekali); admin:reset-2fa, admin:reset-password untuk darurat
 npm run ai:eval -- <fitur|semua> [--model …] [--batas n] [--panduan-db] [--konfirmasi]   # set uji AI; --konfirmasi = BERBIAYA (tanya pengguna dulu), kecuali AI_MOCK=1
 npx tsx scripts/demo-metrics.ts [--jumlah 1000] [--hapus]   # data contoh metrik berlabel [Demo] di galeri_dev; hapus lagi setelah uji
+npm run docs:screenshots [-- --hanya <bagian>] [-- --jelajah /studio/ide]   # screenshot docs/gambar/ (galeri_docs sementara, ± 6-10 menit)
 ```
 
 `TEST_DB_NAME=galeri_xxx_test npx vitest run …` memakai database test lain (nama wajib berakhiran `_test`), supaya beberapa run test integrasi bisa paralel.
@@ -150,6 +154,7 @@ Catatan versi (Oktober 2026):
 - **Fase 5 (saran + AI analisis):** selesai, lihat `docs/FASE-5.md`. Mesin aturan `lib/analytics/rules.ts` + kartu saran Beranda (Sembunyikan 7 hari), Eksperimen A/B, Review Mingguan (+ draf ringkasan AI), "Kenapa?" di detail post, PWA Studio + ide offline, ekspor CSV/JSON.
 - **Fase 6 (tampilan):** selesai, lihat `docs/FASE-6.md`. Token tema (`ThemeSetting`), mode gelap/terang di Galeri dan Studio, menu Tampilan (kustomisasi warna/font/teks h1-h6/radius/animasi, pratinjau, reset ke tampilan awal), redesain Galeri (referensi Euronium) dan Studio (referensi AKA).
 - **Fase 7 (animasi dan interaksi):** selesai, lihat `docs/FASE-7.md`. Token animasi v2 (jeda, jarak, tingkat Mati/Halus/Penuh per sisi), primitif `src/components/motion/`, animasi Galeri dan Studio, `loading.tsx` dengan skeleton, transisi antarhalaman dan ganti mode (View Transitions), selalu menghormati `prefers-reduced-motion`.
+- **Fase 9 (dokumentasi, fase terakhir):** selesai, lihat `docs/FASE-9.md`. Panduan pengguna bergambar (`docs/panduan/`), dokumentasi teknis (`docs/teknis/`), operasi (`docs/operasi/`), dan `npm run docs:screenshots`.
 - **Fase 8 (toko):** selesai di mode uji, lihat `docs/FASE-8.md`. Keranjang, checkout tamu, Midtrans (Snap redirect + notifikasi), ongkir per zona, karya orisinal saja, email SMTP, menu Pesanan, Pengaturan → Toko, halaman hukum (draf `[ISI: …]`).
 
 Mulai 25 Nov 2026 fokus proyek adalah penyempurnaan tampilan. Aturan tampilan (berlaku mulai Fase 6):
@@ -177,6 +182,14 @@ Aturan animasi (berlaku mulai Fase 7, keputusan A1-A9 di `docs/FASE-7.md`):
 - View Transitions: kelas hanya dari `VT_CLASS` (`vt-morph`, `vt-page`, `vt-fade`, `vt-pill`) di `src/components/motion/view-transitions.tsx`; transisi halaman dipasang di `template.tsx` per sisi (bukan layout); nama elemen bersama harus unik per halaman (`artworkPhotoTransitionName(slug)` hanya di kartu katalog dan foto utama detail). Ganti mode = `switchModeWithReveal` (penyingkapan melingkar).
 - `token-usage.static.test.ts` juga menolak `delay-<angka>`, `ease-[..]`, `animate-[..]`, `[animation:..]`, `transition-[..ms]`, transisi properti layout (`transition-all`, `transition-[width]` …; bilah progres pakai `scaleX`), `animate-pulse` (pakai `Skeleton`/`motion-shimmer`), durasi ms di string inline, dan `@keyframes` di luar `src/app/globals.css`. Keyframes baru ditambah di `globals.css` dengan durasi/easing dari variabel token.
 - `template.tsx`/`loading.tsx` di Studio harus murni tampilan (tanpa `await`, database, queries, actions, cookies/headers; dicek `require-admin.static.test.ts`). Beranda Studio ada di route group `(beranda)` supaya skeletonnya tidak berlaku untuk menu lain.
+
+Aturan dokumentasi (berlaku mulai Fase 9, keputusan G1-G10 di `docs/FASE-9.md`):
+
+- Dokumentasi ada di `docs/` (indeks `docs/README.md`, gaya dan templat di `docs/menulis-dokumentasi.md`): `panduan/` untuk pemilik dan pembeli (bergambar), `teknis/` untuk pengembang, `operasi/` untuk server. `PRD.md` dan `FASE-*.md` tetap sebagai riwayat; dokumen lain menautnya, bukan menyalin.
+- Perubahan tampilan atau alur (menu, tombol, label, langkah) wajib memperbarui halaman panduan terkait di commit yang sama, lalu menjalankan ulang `npm run docs:screenshots` (atau `-- --hanya <bagian>`). Perubahan tabel, variabel lingkungan, skrip npm, atau route wajib memperbarui `docs/teknis/`; perubahan deploy/server memperbarui `docs/operasi/`.
+- Screenshot hanya dibuat skrip, tidak pernah manual: daftar di `scripts/docs/shots.ts`, data contoh di `scripts/docs/seed.ts` + `scripts/demo-*.ts`, akun uji sementara, mode uji AI/pembayaran/email. Skrip memakai database sementara `galeri_docs` dan `next dev` di port sendiri (mulai 3200), lalu menghapusnya; `galeri_dev`, `uploads/`, dan server lain tidak disentuh. Tidak boleh ada data, email, nomor, atau kunci asli di gambar.
+- `shots.ts` mencari elemen dari teks yang terlihat (tombol, label, aria-label). Mengganti label UI bisa membuat skrip gagal: jalankan ulang skrip dan sesuaikan entrinya. Screenshot baru = entri baru di `shots.ts` + dipakai di dokumen.
+- `scripts/docs/docs-links.test.ts` (bagian `npm run test`) gagal jika tautan relatif, anchor judul, atau gambar di `README.md`/`docs/` rusak, gambar tanpa teks alternatif, gambar tidak dipakai dokumen, atau isi `docs/gambar/` tidak sama dengan daftar `shots.ts`.
 
 Aturan Asisten AI (berlaku mulai Fase 3):
 

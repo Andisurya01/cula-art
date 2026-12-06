@@ -2,6 +2,8 @@
 
 _Nama sementara; sebelumnya Content Growth Planner._ Satu web app di satu domain: **Galeri** publik untuk memamerkan dan menjual karya gambar dan patung clay, dan **Studio** privat (wajib login) untuk merencanakan, memproduksi, dan mengevaluasi konten TikTok/Instagram. Spesifikasi lengkap ada di [docs/PRD.md](docs/PRD.md).
 
+**Dokumentasi:** mulai dari [docs/README.md](docs/README.md): panduan pengguna bergambar (Studio, Galeri, pembeli), dokumentasi teknis, dan operasi server.
+
 ## Status
 
 | Fase | Isi | Status |
@@ -14,6 +16,7 @@ _Nama sementara; sebelumnya Content Growth Planner._ Satu web app di satu domain
 | 6. Tampilan | Token tema, mode gelap/terang, menu Tampilan (kustomisasi + reset), redesain Galeri dan Studio | Selesai 25 Nov 2026 ([docs/FASE-6.md](docs/FASE-6.md)) |
 | 7. Animasi & interaksi | Animasi dan detail interaksi dari token tema, transisi halaman, skeleton memuat | Selesai 28 Nov 2026 ([docs/FASE-7.md](docs/FASE-7.md)) |
 | 8. Toko | Keranjang, checkout tamu, Midtrans, ongkir per zona, email SMTP, menu Pesanan, halaman hukum | Selesai 2 Des 2026 (mode uji); go-live menunggu deploy, akun Midtrans production, dan peninjauan halaman hukum ([docs/FASE-8.md](docs/FASE-8.md)) |
+| 9. Dokumentasi | Panduan pengguna bergambar, panduan pembeli, dokumentasi teknis dan operasi, skrip screenshot | Selesai 6 Des 2026 ([docs/FASE-9.md](docs/FASE-9.md), isi di [docs/README.md](docs/README.md)) |
 
 ## Kebutuhan
 
@@ -74,9 +77,10 @@ Data contoh (opsional, hapus lagi dengan `--hapus`):
 | `npm run admin:reset-password` | Darurat: lupa password; semua sesi dicabut |
 | `npx tsx scripts/demo-metrics.ts [--jumlah 1000] [--hapus]` | Data contoh metrik + kasus saran berlabel `[Demo]` di `galeri_dev` (uji lokal saja; hapus lagi setelah uji) |
 | `npx tsx scripts/pwa-icons.ts` | Buat ulang ikon PWA Studio (`public/studio-icons/`) |
+| `npm run docs:screenshots` | Buat ulang semua screenshot dokumentasi di `docs/gambar/` dari data contoh (database sementara `galeri_docs`, Chrome headless, ± 6-10 menit). `-- --hanya <bagian>` untuk sebagian. Lihat [docs/menulis-dokumentasi.md](docs/menulis-dokumentasi.md) |
 | `npm run ai:eval -- <fitur atau semua>` | Set uji Asisten AI (`--model`, `--batas`, `--panduan-db`). Tanpa `--konfirmasi` hanya menampilkan rencana + perkiraan biaya; dengan `--konfirmasi` **memanggil API berbayar** (kecuali `AI_MOCK=1`). Laporan di `.ai-evals/` |
 
-Satu fitur dianggap selesai jika `lint`, `typecheck`, `test`, dan `build` lolos. Deploy ke VPS: [docs/DEPLOY.md](docs/DEPLOY.md).
+Satu fitur dianggap selesai jika `lint`, `typecheck`, `test`, dan `build` lolos. Deploy ke VPS: [docs/operasi/deploy.md](docs/operasi/deploy.md).
 
 ## Stack
 
@@ -117,9 +121,10 @@ src/lib/analytics/              fungsi murni: metrik, status, skor, median per g
                                 mesin aturan saran (rules.ts), eksperimen, review mingguan + unit test
 src/test/                       helper test (database test, mock next/headers)
 prisma/                         schema.prisma, migrations/, seed.ts
-scripts/                        admin-*.ts, demo-gallery.ts, demo-metrics.ts, ai-eval.ts, pwa-icons.ts
+scripts/                        admin-*.ts, demo-gallery.ts, demo-metrics.ts, ai-eval.ts, pwa-icons.ts,
+                                docs-screenshots.ts + docs/ (screenshot dokumentasi)
 deploy/                         Caddyfile, galeri.service, galeri-backup.sh
-docs/                           PRD, rencana fase, DEPLOY
+docs/                           README.md (indeks), panduan/, teknis/, operasi/, gambar/, PRD, rencana fase
 ```
 
 ## Catatan
@@ -130,9 +135,9 @@ docs/                           PRD, rencana fase, DEPLOY
 - Asisten AI hanya membuat draf di form; tidak ada yang tersimpan sampai tombol Simpan (atau "Simpan sebagai ide") ditekan. Setiap panggilan dicek terhadap batas biaya/harian dan dicatat di `AiRun`.
 - Saran dihitung saat Beranda/Review dibuka dari data sendiri (aturan PRD), per platform, dan aturan berbasis data baru aktif jika grupnya punya minimal 3 post. AI analisis (Draf ringkasan, Kenapa?) hanya menjelaskan angka yang dihitung kode.
 - Studio bisa dipasang di layar utama HP (PWA). Service worker hanya meng-cache halaman offline dan ikon, tidak pernah halaman Studio. Ide yang dicatat saat offline masuk Bank Ide sekali saat online.
-- Ekspor di Pengaturan → Ekspor: CSV (pemisah `;`, BOM UTF-8, waktu WIB) dan JSON lengkap tanpa data login. Backup database harian tetap lewat cron server ([docs/DEPLOY.md](docs/DEPLOY.md)).
+- Ekspor di Pengaturan → Ekspor: CSV (pemisah `;`, BOM UTF-8, waktu WIB) dan JSON lengkap tanpa data login. Backup database harian tetap lewat cron server ([docs/operasi/backup-pulihkan.md](docs/operasi/backup-pulihkan.md)).
 - Tampilan diatur di Studio → **Tampilan** (`/studio/tampilan`): warna per mode (dengan cek kontras WCAG), font, ukuran dan ketebalan teks display/h1-h6, radius, animasi (tingkat Mati/Halus/Penuh untuk Galeri dan Studio, durasi, easing, jeda, jarak; tombol **Putar ulang** di pratinjau), mode default pengunjung, dan preset Monokrom/Bento. Pratinjau langsung sebelum disimpan; **Batalkan perubahan** kembali ke versi tersimpan, **Reset ke tampilan awal** menghapus tema kustom. Tema berlaku untuk Galeri dan Studio tanpa kedip; pengunjung bisa ganti mode terang/gelap lewat tombol di header (disimpan di browser, bukan cookie). Halaman offline PWA dan gambar Open Graph selalu memakai tampilan awal.
 - Komponen hanya memakai token tema (utility `bg-card`, `text-h3`, `rounded-card`, `duration-fast`, …), bukan hex atau warna Tailwind bawaan; dicek `src/lib/theme/token-usage.static.test.ts`.
 - Animasi (Fase 7) hanya lewat primitif `src/components/motion/` dan utility `motion-*` di `globals.css`, tanpa library animasi. Pengunjung dengan "kurangi gerakan" di perangkatnya selalu melihat tampilan tanpa animasi, dan isi Galeri tetap lengkap tanpa JavaScript.
 - Galeri hanya menampilkan karya Terbit; harga hanya jika "Tampilkan harga" aktif. Foto unggahan diproses ulang tanpa metadata EXIF/GPS.
-- Toko (Fase 8): checkout tamu, harga dan total selalu dihitung ulang di server. Karya dipesan secara atomik saat pesanan dibuat (dua pembeli tidak bisa memesan karya yang sama), kembali Tersedia jika pembayaran kedaluwarsa atau dibatalkan, dan Terjual setelah dibayar. Kedaluwarsa dicek saat halaman dibuka (tanpa cron). Notifikasi Midtrans diverifikasi signature-nya dan dikonfirmasi ulang ke Status API. Status pesanan pembeli hanya lewat tautan bertoken acak; data pembeli hanya terlihat di Studio → Pesanan. Panduan go-live di [docs/DEPLOY.md](docs/DEPLOY.md).
+- Toko (Fase 8): checkout tamu, harga dan total selalu dihitung ulang di server. Karya dipesan secara atomik saat pesanan dibuat (dua pembeli tidak bisa memesan karya yang sama), kembali Tersedia jika pembayaran kedaluwarsa atau dibatalkan, dan Terjual setelah dibayar. Kedaluwarsa dicek saat halaman dibuka (tanpa cron). Notifikasi Midtrans diverifikasi signature-nya dan dikonfirmasi ulang ke Status API. Status pesanan pembeli hanya lewat tautan bertoken acak; data pembeli hanya terlihat di Studio → Pesanan. Panduan go-live di [docs/operasi/go-live.md](docs/operasi/go-live.md).
